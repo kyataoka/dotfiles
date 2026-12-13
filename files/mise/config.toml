@@ -1,0 +1,6 @@
+[tools]
+node = "latest"
+go = "latest"
+flutter = "latest"
+java = "temurin"
+rust = { version = "latest", components = ["rust-analyzer"] }

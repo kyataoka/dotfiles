@@ -69,7 +69,7 @@ scripts=(
   "init.sh"
   "link.sh"
   "brew.sh"
-  "asdf.sh"
+  "mise.sh"
   "node.sh"
   "system_config.sh"
 )

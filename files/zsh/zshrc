@@ -33,11 +33,13 @@ esac
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:$HOME/.lmstudio/bin"
 
-# asdf
-export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
-
-# Java
-. "$HOME/.asdf/plugins/java/set-java-home.zsh"
+# mise (asdf takes precedence while it is still set up on this Mac)
+if [[ -d "${ASDF_DATA_DIR:-$HOME/.asdf}/shims" ]]; then
+  export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
+  . "$HOME/.asdf/plugins/java/set-java-home.zsh"
+elif command -v mise &>/dev/null; then
+  eval "$(mise activate zsh)"
+fi
 
 # Android SDK
 export ANDROID_HOME="$HOME/Library/Android/sdk"

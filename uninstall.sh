@@ -37,4 +37,5 @@ rm -rf ~/.tmux.conf \
 	~/.zshenv \
 	~/.zshrc \
 	~/.gitconfig \
-	~/.gitignore
+	~/.gitignore \
+	~/.config/mise/config.toml
