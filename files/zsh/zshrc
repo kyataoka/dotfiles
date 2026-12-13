@@ -37,13 +37,18 @@ export PATH="$PATH:$HOME/.lmstudio/bin"
 export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
 
 # Java
-export JAVA_HOME=/opt/homebrew/opt/openjdk
-export PATH="$JAVA_HOME/bin:$PATH"
+. "$HOME/.asdf/plugins/java/set-java-home.zsh"
+
+# Android SDK
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
 
 # cocoapods
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 
 # Added by LM Studio CLI (lms)
 export PATH="$PATH:/Users/kataokahiroki/.lmstudio/bin"
-# End of LM Studio CLI section
 
+export PATH="$HOME/.local/bin:$PATH"
+
+setopt APPEND_CREATE
