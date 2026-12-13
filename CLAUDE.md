@@ -4,52 +4,90 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-macOS（Apple Silicon対応）のドットファイル管理および初期セットアップ自動化リポジトリ。シェルスクリプト（zsh）で構成され、Homebrew・asdf・Prezto等のツールインストールからシステム設定まで一括で行う。
+macOS（Apple Silicon 前提。`/opt/homebrew` をハードコード）のドットファイル管理と初期セットアップ自動化リポジトリ。すべて zsh スクリプトで、Homebrew・asdf・Prezto の導入から macOS のシステム設定までを一括で行う。
+
+もともとは vim・tmux の設定だけを置く純粋なドットファイルリポジトリだった（2019 年。当時の `install.sh` は `ln -s` 2 行）。2023-06 にセットアップスクリプト群を足して環境復元用のリポジトリになり（当初の入口は `Makefile`）、2024-05 からは `./install.sh` で復元する。詳細は末尾の「経緯」。
 
 ## コマンド
 
 ```bash
-# フルセットアップ（対話的に実行される）
-./install.sh
-
-# 現在のHomebrew構成をBrewfileにエクスポート
-./update_brewfile.sh
-
-# 全設定・パッケージの完全削除
-./uninstall.sh
+./install.sh          # フルセットアップ（対話式）
+./update_brewfile.sh  # 現在の Homebrew 構成で files/brew/Brewfile を上書き再生成
+./uninstall.sh        # パッケージとドットファイルの削除
+zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕組みではない）
 ```
 
-テストやLintの仕組みは導入されていない。
+テスト・Lint・ドライランの仕組みは無い。
+
+**ほとんどのスクリプトは実行中の Mac 本体を書き換える**（リポジトリ内にしか書かないのは `scripts/config.sh` だけ）。動作確認のために実行せず、ユーザーの明示的な指示があるときだけ実行する。変更の検証は読解と `zsh -n` に留める。
+
+- `install.sh` — 任意で `/etc/sudoers.d/dotfiles_nopasswd` を一時作成し（EXIT trap で削除）、最後に再起動を尋ねる
+- `scripts/system_config.sh` — `scutil`・`launchctl`・`pmset`・`defaults write`、Dock の全消去と再構築、既定ブラウザの変更
+- `uninstall.sh` — 現在の Homebrew 構成を `backup/Brewfile_backup_<日時>` にダンプしたうえで、Homebrew の全パッケージ・MAS アプリ・グローバル npm パッケージ・Homebrew 本体・`~/` のドットファイルを削除する。`system_config.sh` が加えたシステム設定は元に戻さない
+- `update_brewfile.sh` — `brew update` を実行し、Brewfile を上書きする
 
 ## アーキテクチャ
 
 ### セットアップフロー
 
-`install.sh` が以下のスクリプトを順番に実行する：
+`install.sh` は前段で Terminal のフルディスクアクセスを確認し（無ければ設定画面を開いて終了）、iCloud の Desktop/Documents 同期を手動で済ませたか尋ね（ここは自動化できていない）、sudo の keep-alive と `caffeinate` を開始する。その後 `scripts` 配列の順に以下を実行する：
 
-1. `scripts/config.sh` — コンピュータ名・ホスト名を対話的に設定し `config.ini` に保存
-2. `scripts/init.sh` — Xcode CLI Tools、Rosetta 2、Prezto、Homebrewのインストール
-3. `scripts/link.sh` — `files/` 配下の設定ファイルを `~/` にシンボリックリンク
-4. `scripts/brew.sh` — `files/brew/Brewfile` に基づきパッケージ一括インストール
-5. `scripts/asdf.sh` — asdf経由でNode.js・Flutter・Golangをインストール
-6. `scripts/node.sh` — yarn・pnpmをグローバルインストール
-7. `scripts/system_config.sh` — macOSシステム設定（キーボード、Dock、Finder等）を `defaults write` で適用
+1. `scripts/config.sh` — コンピュータ名・ホスト名を尋ねて `config.ini` に保存し、続けてインストールするパッケージを選択させる（任意）
+2. `scripts/init.sh` — Xcode CLI Tools、Rosetta 2、Prezto、Homebrew
+3. `scripts/link.sh` — `files/` の設定ファイルを `~/` へ `ln -sf`
+4. `scripts/brew.sh` — `brew bundle`
+5. `scripts/asdf.sh` — asdf で Node.js・Flutter・Golang の最新版
+6. `scripts/node.sh` — yarn・pnpm をグローバルインストール
+7. `scripts/system_config.sh` — macOS システム設定
 
-### ディレクトリ構成
+- 各ステップは source ではなく**別プロセス**として実行される。ステップを追加するときは実行権限と `scripts` 配列への追記が必要。
+- シェルの状態はステップ間で引き継がれない。`brew`・`asdf`・`npm` への PATH は、`brew.sh` 以降の各スクリプトが冒頭の `source ~/.zshrc || true` で得ており、その実体は `link.sh` が張った `files/zsh/zshrc`。
+- `set -e` があるのは `scripts/*.sh` と `update_brewfile.sh`。`install.sh`（`run_script` が失敗時に停止させる）と `uninstall.sh` には無い。
 
-- `scripts/` — セットアップスクリプト群（上記7ファイル）
-- `files/` — 設定ファイル群（ツール単位でサブディレクトリ分割）
-  - `zsh/` — `zshrc`（Prezto初期化、PATH設定）、`zpreztorc`（Preztoモジュール設定）
-  - `vim/` — `vimrc`（dein.vimプラグインマネージャ）、`dein.toml`、`dein_lazy.toml`
-  - `tmux/` — `tmux.conf`（プレフィックス `C-q`、viモード）
-  - `git/` — `gitconfig`（1Password SSH署名統合）、`gitconfig_darwin`、`gitignore`
-  - `brew/` — `Brewfile`（Homebrew formula・cask・MASアプリの一覧）
-- `config.ini` — マシン固有設定（gitignore対象、`config.ini.example` がテンプレート）
-- `backup/` — `uninstall.sh` 実行時のBrewfileバックアップ先
+### `scripts/lib/`（source して使う共有部品）
 
-### 設計上の特徴
+- `common.sh` — `ROOT_DIR`・`CONFIG_FILE`・`BREWFILE`・`SELECTED_BREWFILE` と `read_config <section> <key>`。source されたファイル内の `$0` がそのファイル自身を指すという zsh 固有の挙動で `ROOT_DIR` を求めている。ルート直下の 3 スクリプトはこれを使わず、自前でルートを求める。
+- `messages.sh` — プロンプトや案内文は連想配列 `_MSG` 経由。`AppleLanguages` の先頭が `ja` なら日本語、それ以外は英語。文言を足すときは `_load_ja` と `_load_en` の両方に同じキーを追加する。
+- `checkbox.sh` — 外部ツール不要のチェックボックス TUI。`checkbox_select` の結果は `CHECKBOX_RESULT` 配列に入る。先に `messages.sh` を source しておく必要がある。
 
-- 全スクリプトが `set -e` で実行され、エラー時に即停止
-- シンボリックリンク方式のため非破壊的かつ冪等（再実行可能）
-- `config.ini` によるマシン固有設定の分離（名前・ホスト名）
-- Git署名は1Password SSH鍵（ed25519）を使用
+### ファイルをまたぐ結合
+
+- **パッケージ選択** — `config.sh` が Brewfile を行単位の正規表現（`brew "名前"` / `cask "名前"` / `mas "名前", id: …`）で分類し、選ばれた行を `.brewfile_selected`（gitignore 対象）に書き出す。`brew.sh` はこのファイルがあればそれを、無ければ Brewfile 全体を `brew bundle` に渡す。`brew bundle` が失敗しても即終了せず、続行するかを尋ねる。`.brewfile_selected` は完走時（失敗後に続行を選んだ場合を含む）に削除され、続行を断って終了した場合は残る。
+- **Brewfile** — `update_brewfile.sh` が `brew bundle dump --force` で丸ごと再生成し、さらに `brew leaves` に無い formula 行（ほかの formula から依存されているもの。明示的に入れたものも含む）を取り除く。現状は全行が上記の単純な形式で、`config.sh` の解析はそれを前提にしている。
+- **Dock** — `files/dock/apps.txt` に 1 行 1 アプリのパスを並び順どおりに書く。`system_config.sh` は Dock を全消去してからこの順に追加し、存在しないパスは飛ばす。`dockutil` と `defaultbrowser` は未導入なら一時的に入れ、使用後に削除する。
+- **マシン固有設定** — `config.ini`（gitignore 対象、雛形は `config.ini.example`）の `[name]` セクションを `system_config.sh` が `read_config` で読み、`scutil --set` に渡す。
+- **リンク対象の列挙** — リンクするファイルは `link.sh` に、削除するファイルは `uninstall.sh` に直書きされている（`files/` を走査してはいない）。ドットファイルを追加するときは両方に追記する。`ln -sf` は既存ファイルをバックアップなしで置き換える。
+- **vim** — リンクされるのは `vimrc` だけ。`vimrc` は自身のシンボリックリンクを解決し、同じディレクトリの `dein.toml`・`dein_lazy.toml` を参照する（`dein#load_state` のブロック内）。toml は `vimrc` と同じディレクトリに置いておく必要がある。
+
+### 稼働中の環境との関係
+
+セットアップ済みの Mac では `~/.zshrc`・`~/.zpreztorc`・`~/.vimrc`・`~/.tmux.conf`・`~/.gitconfig`・`~/.gitignore` がこのリポジトリの `files/` を指している。
+
+- この 6 ファイル（と `vimrc` 経由で読まれる dein の toml）は、編集して保存した時点でその Mac の設定が変わる。`files/brew/Brewfile` と `files/dock/apps.txt` はスクリプト実行時に読まれるだけ。
+- `files/git/gitignore` は全リポジトリに効くグローバル excludes、`files/git/gitconfig` は 1Password の `op-ssh-sign` による SSH 署名（`commit.gpgsign = true`）を有効にしている。
+- 逆に、`~/.zshrc` への追記はシンボリックリンク越しに `files/zsh/zshrc` へ書き込まれ、コミットするまで未コミット差分として残る。
+
+## 経緯
+
+`git log` から読み取れる事実だけを書く（理由はコミットメッセージに無いので推測していない）。
+
+- **2019-03** — `vimrc`・`dein.toml`・`dein_lazy.toml`・`tmux.conf`・`vim_cheatseet.md` と、`ln -s` 2 行の `install.sh` だけのドットファイル置き場。
+- **2023-06-20**（`eb5923b`）— セットアップスクリプトが初めて入ったコミット。`Makefile` と `bin/*.sh`（init・link・brew・asdf・npm・system_config・uninstall・update_brewfile）、Brewfile、`zshrc` を追加し、旧 `install.sh` と `vim_cheatseet.md` を削除。当時のスクリプトは `sh`。
+- **2023-12** — シェバンを `sh` から zsh に変更（`c65a38c`・`c9db7eb`・`ccfefcc`）、`zshrc` の PATH に `/opt/homebrew/bin` を追加（`9e6daab`）、`init.sh` に `brew shellenv` を追加（`ccfefcc`）、Rosetta 2 を追加（`1bab9cd`）、`init.sh` を再実行できる形に（`c6ad5aa`）。
+- **2024-04〜05** — 設定ファイルを `files/` に集約（`bced4f1`）、`config.ini` を導入（`c33ad67`・`8b92465`）、`Makefile` を廃してセットアップ手順の呼び出しを `install.sh` の `scripts` 配列に置き換え（`89af89f`）、`set -e`（`cf01078`）、対話式の `config.sh`、sudo keep-alive・`caffeinate`・再起動確認を追加。
+- **2025-05**（`d3c9ca9`）— `asdf global` を `asdf set --home` に置換し、golang を追加。
+- **2026-02** — `CLAUDE.md`（`2f30bb4`）、パッケージ選択 UI（`0442b40`）、`lib/common.sh`（`b6ebec1`）、`bin/` → `scripts/`（`8a82892`）、`files/<ツール>/` への再編（`9b440b2`）、日英メッセージ（`263679f`）、一時 NOPASSWD（`9c89464`）、`files/dock/apps.txt`（`6564a34`）、フルディスクアクセスの自動判定（`59551f3`）。
+
+一度採用して取り下げた方式（同じ案を出し直さないための記録）:
+
+- `Makefile` のステップ別ターゲット — `eb5923b` で導入、`89af89f` で `install.sh` に置き換え。
+- root パスワードを `config.ini` に保存して `sudo -S` に流す方式 — `68a684d` で導入、同日 `89af89f` で撤回。現在は keep-alive と任意の一時 NOPASSWD。
+- `defaults write com.apple.finder FXICloudDrive*` による iCloud 同期の有効化 — `08ec217` で導入、同日 `9fd6981` で削除。現在は手動確認。
+- App Management 権限の確認 — `15d24cd`・`24e40f3`。`1f26e34` でフルディスクアクセスの確認に置き換え。
+- `defaultbrowser` をソースから `make install` — `eb5923b`。`3cc5cc3` で一時的な `brew install` に。
+- Dock のアプリ一覧をスクリプト内の配列に直書き — `4e7f399`。`6564a34` で `files/dock/apps.txt` に分離。
+- `gitconfig` の include と `vimrc` の toml パスにあった `~/dotfiles` 固定 — `5a5745d` で除去。
+- `Brewfile.lock.json` の追跡 — `0d0dadf` で追加、`9b440b2` で削除（gitignore は `b6ebec1`）。
+- asdf のバージョン固定 — `c07f69e`（flutter）と `d1a3cd0`（nodejs）で `asdf latest` に。
+
+README の「自動化できなかったもの」節にあった「Status Menu の表示設定」は、`8c5bb96` で自動化され、`1f26e34` で節から外れた。
