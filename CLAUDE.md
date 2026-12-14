@@ -14,12 +14,12 @@ macOS（Apple Silicon 前提。`/opt/homebrew` をハードコード）のドッ
 ./install.sh          # フルセットアップ（対話式）
 ./update_brewfile.sh  # 現在の Homebrew 構成で files/brew/Brewfile を上書き再生成
 ./uninstall.sh        # パッケージとドットファイルの削除
-zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕組みではない）
+zsh tests/check.zsh   # 整合性チェック（ファイルを読むだけ。どこにも書き込まない）
 ```
 
-テスト・Lint・ドライランの仕組みは無い。
+`tests/check.zsh` が確かめるのは、構文とファイル同士の食い違いが無いことまで。スクリプトを実際に動かすテストとドライランの仕組みは無いので、セットアップが新しい Mac で動くかどうかは分からない。
 
-**ほとんどのスクリプトは実行中の Mac 本体を書き換える**（リポジトリ内にしか書かないのは `scripts/config.sh` だけ）。動作確認のために実行せず、ユーザーの明示的な指示があるときだけ実行する。変更の検証は読解と `zsh -n` に留める。
+**ほとんどのスクリプトは実行中の Mac 本体を書き換える**（リポジトリ内にしか書かないのは `scripts/config.sh` だけ）。動作確認のために実行せず、ユーザーの明示的な指示があるときだけ実行する。変更の検証は読解と `zsh tests/check.zsh` に留め、変更のたびに実行して FAIL が無いことを確かめる。
 
 - `install.sh` — 任意で `/etc/sudoers.d/dotfiles_nopasswd` を一時作成し（EXIT trap で削除）、最後に再起動を尋ねる
 - `scripts/system_config.sh` — `scutil`・`launchctl`・`pmset`・`defaults write`、Dock の全消去と再構築、既定ブラウザの変更
@@ -59,6 +59,16 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 - **リンク対象の列挙** — リンクするファイルは `link.sh` に、削除するファイルは `uninstall.sh` に直書きされている（`files/` を走査してはいない）。ドットファイルを追加するときは両方に追記する。`ln -sf` は既存ファイルをバックアップなしで置き換える。
 - **vim** — リンクされるのは `vimrc` だけ。`vimrc` は自身のシンボリックリンクを解決し、同じディレクトリの `dein.toml`・`dein_lazy.toml` を参照する（`dein#load_state` のブロック内）。toml は `vimrc` と同じディレクトリに置いておく必要がある。
 
+### `tests/check.zsh`（整合性チェック）
+
+上の「ファイルをまたぐ結合」のうち、ファイルを読むだけで確かめられる決まりを照合する。git・brew・mise・ネットワークは使わない。
+
+- **確かめる内容** — 構文（`zsh -n`）、`install.sh` の `scripts` 配列と `scripts/*.sh` の対応（存在・実行権限・`set -e`・配列に入っていないスクリプトが無いこと）、ルート直下の 3 スクリプトの実行権限、`link.sh` のリンク元の存在、リンク先と `uninstall.sh` の削除対象の対応、サブフォルダへのリンクより前に `mkdir -p` があること、Brewfile の行の形と重複、`mise.sh` が手順にあるなら Brewfile に `brew "mise"` があること、mise の設定の形、`npm:` で始まるツールがあるなら `node` もあること、`messages.sh` の日英のキーと `%s`・`%d` の数、使われているのに未定義のキーと定義されているのに未使用のキー、`apps.txt` の行の形と重複、`config.ini` のキー（読む側・雛形・`config.sh` の書き出し）、`.gitignore` に `config.ini` と `.brewfile_selected` があること、vim の toml の配置、この `CLAUDE.md` の手順一覧とリンク先の記載。
+- **確かめない内容** — Brewfile や `apps.txt` の中身が実際の Mac と合っているか、`system_config.sh` と `uninstall.sh` が何をするか、対話の流れ。
+- **解析の前提** — いまの書き方（`ln -sf "$ROOT_DIR"/files/… ~/…` の 1 行、`rm -rf` の継続行、`_MSG[キー]=` の 1 行代入、`read_config "name" "キー"`、この `CLAUDE.md` の番号付きの手順一覧）を前提に読み取る。書き方を変えると「読み取れる」のチェックが FAIL になるので、チェック側も合わせて直す。
+- **引数** — リポジトリのルートを渡せる（省略時はスクリプト自身の位置から求める）。`git archive` で書き出したコミット済みの内容を確かめるときに使う。
+- **チェックを足すとき** — ファイルをまたぐ決まりを新しく作ったら、ここにもチェックを足す。足したチェックは、複製をわざと壊して FAIL になることを確かめる（導入時、行の形のチェック 3 つが正規表現の誤りを `2>/dev/null` で隠して常に通過していたのを、この方法で見つけた）。一覧を走査するチェックは、一覧が空だと何も見ずに通過するので、一覧ごとに「読み取れる」のチェックを置いている。
+
 ### 稼働中の環境との関係
 
 セットアップ済みの Mac では `~/.zshrc`・`~/.zpreztorc`・`~/.vimrc`・`~/.tmux.conf`・`~/.gitconfig`・`~/.gitignore`・`~/.config/mise/config.toml` がこのリポジトリの `files/` を指している。
@@ -77,7 +87,7 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 - **2024-04〜05** — 設定ファイルを `files/` に集約（`bced4f1`）、`config.ini` を導入（`c33ad67`・`8b92465`）、`Makefile` を廃してセットアップ手順の呼び出しを `install.sh` の `scripts` 配列に置き換え（`89af89f`）、`set -e`（`cf01078`）、対話式の `config.sh`、sudo keep-alive・`caffeinate`・再起動確認を追加。
 - **2025-05**（`d3c9ca9`）— `asdf global` を `asdf set --home` に置換し、golang を追加。
 - **2026-02** — `CLAUDE.md`（`2f30bb4`）、パッケージ選択 UI（`0442b40`）、`lib/common.sh`（`b6ebec1`）、`bin/` → `scripts/`（`8a82892`）、`files/<ツール>/` への再編（`9b440b2`）、日英メッセージ（`263679f`）、一時 NOPASSWD（`9c89464`）、`files/dock/apps.txt`（`6564a34`）、フルディスクアクセスの自動判定（`59551f3`）。
-- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。
+- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。整合性チェック `tests/check.zsh` を追加した（このリポジトリで初めてのテスト）。
 
 一度採用して取り下げた方式（同じ案を出し直さないための記録）:
 

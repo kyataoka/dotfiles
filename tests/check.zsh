@@ -1,0 +1,252 @@
+#!/bin/zsh
+# Consistency checks for this repository.
+#
+# Only reads files under the repository root: it writes nothing, runs none of the
+# setup scripts and needs no git, brew, mise or network, so it is safe to run on a
+# set-up Mac. It cannot tell whether the setup actually works on a fresh Mac.
+#
+# Usage: zsh tests/check.zsh [repository root]
+
+emulate -L zsh
+setopt null_glob
+
+readonly ROOT="${1:-${0:A:h:h}}"
+typeset -i pass=0 fail=0
+
+section() { print -r -- $'\n'"[$1]" }
+ok() { pass+=1; print -r -- "  ok   $1" }
+ng() { fail+=1; print -r -- "  FAIL $1"; [[ -n "$2" ]] && print -r -- "         $2" }
+
+# expect_none <label> [offending item...]: passes when no offending item is given.
+expect_none() {
+  local label="$1"; shift
+  if (( $# == 0 )); then ok "$label"; else ng "$label" "${(j:, :)@}"; fi
+}
+
+# expect_some <label> <count>: a list every later check iterates over must not be
+# empty, otherwise those checks would pass without having looked at anything.
+expect_some() {
+  if (( $2 > 0 )); then ok "$1（$2 件）"; else ng "$1" "1 件も読み取れなかった"; fi
+}
+
+# unexpected_lines <regex> <file>: the non-blank lines that do not match, as "<line number>:<text>".
+# A grep failure is reported as an offending item, so a broken pattern cannot look like a pass.
+unexpected_lines() {
+  local out rc
+  out=$(grep -vnE "$1" "$2"); rc=$?
+  if (( rc > 1 )); then print -r -- "grep が終了コード $rc で失敗"; return; fi
+  print -r -- "$out" | grep -vE '^[0-9]+:$' | cut -c1-70
+}
+
+readonly install_sh="$ROOT/install.sh"
+readonly uninstall_sh="$ROOT/uninstall.sh"
+readonly link_sh="$ROOT/scripts/link.sh"
+readonly config_sh="$ROOT/scripts/config.sh"
+readonly messages_sh="$ROOT/scripts/lib/messages.sh"
+readonly brewfile="$ROOT/files/brew/Brewfile"
+readonly mise_config="$ROOT/files/mise/config.toml"
+readonly dock_apps="$ROOT/files/dock/apps.txt"
+readonly config_example="$ROOT/config.ini.example"
+readonly gitignore="$ROOT/.gitignore"
+readonly claude_md="$ROOT/CLAUDE.md"
+
+section "必要なファイル"
+expect_none "チェックが読むファイルがすべてある" ${(f)"$(
+  for f in "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh" "$link_sh" "$config_sh" "$messages_sh" \
+           "$brewfile" "$mise_config" "$dock_apps" "$config_example" "$gitignore" "$claude_md"; do
+    [[ -f "$f" ]] || print -r -- "${f#$ROOT/}"
+  done
+)"}
+
+section "構文"
+readonly -a syntax_targets=(
+  "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh"
+  "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh "$ROOT"/tests/*.zsh
+  "$ROOT/files/zsh/zshrc" "$ROOT/files/zsh/zpreztorc"
+)
+expect_none "スクリプトと zsh の設定が構文チェックを通る（${#syntax_targets} ファイル）" ${(f)"$(
+  for f in $syntax_targets; do
+    zsh -n "$f" 2>/dev/null || print -r -- "${f#$ROOT/}"
+  done
+)"}
+
+section "セットアップの手順（install.sh）"
+readonly -a steps=(${(f)"$(
+  awk '/^scripts=\(/{f=1; next} f && /^\)/{exit} f{gsub(/[" \t]/, ""); if ($0 != "") print}' "$install_sh" 2>/dev/null
+)"})
+expect_some "install.sh の scripts 配列から手順を読み取れる" ${#steps}
+expect_none "手順のスクリプトがすべて存在し、実行権限がある" ${(f)"$(
+  for s in $steps; do
+    [[ -f "$ROOT/scripts/$s" && -x "$ROOT/scripts/$s" ]] || print -r -- "scripts/$s"
+  done
+)"}
+expect_none "scripts/ 直下のスクリプトがすべて手順に入っている" ${(f)"$(
+  for f in "$ROOT"/scripts/*.sh; do
+    (( ${steps[(Ie)${f:t}]} )) || print -r -- "scripts/${f:t}"
+  done
+)"}
+expect_none "手順のスクリプトと update_brewfile.sh が set -e を持つ" ${(f)"$(
+  for f in "$ROOT"/scripts/*.sh "$ROOT/update_brewfile.sh"; do
+    grep -qx 'set -e' "$f" 2>/dev/null || print -r -- "${f#$ROOT/}"
+  done
+)"}
+expect_none "ルート直下の 3 スクリプトに実行権限がある" ${(f)"$(
+  for f in install.sh uninstall.sh update_brewfile.sh; do
+    [[ -x "$ROOT/$f" ]] || print -r -- "$f"
+  done
+)"}
+
+section "リンクと削除の対応（link.sh / uninstall.sh）"
+# One "<source under files/> <destination under ~/>" entry per ln line.
+readonly -a links=(${(f)"$(
+  sed -nE 's#^ln -sf "\$ROOT_DIR"/(files/[^ ]+) (~/[^ ]+)$#\1 \2#p' "$link_sh" 2>/dev/null
+)"})
+readonly -i ln_lines=$(grep -c '^ln ' "$link_sh" 2>/dev/null)
+expect_some "link.sh からリンクを読み取れる" ${#links}
+if (( ${#links} == ln_lines )); then
+  ok "link.sh の ln 行をすべて解釈できる"
+else
+  ng "link.sh の ln 行をすべて解釈できる" "ln 行は $ln_lines、解釈できたのは ${#links}"
+fi
+expect_none "リンク元のファイルがすべてある" ${(f)"$(
+  for l in $links; do
+    [[ -f "$ROOT/${l%% *}" ]] || print -r -- "${l%% *}"
+  done
+)"}
+# Only the paths handed to the rm statement count, not other mentions such as "source ~/.zshrc".
+readonly -a removed=(${(f)"$(
+  awk '/^rm -rf /{f=1} f{print} f && !/\\$/{f=0}' "$uninstall_sh" 2>/dev/null | grep -oE '~/[^ \\]+'
+)"})
+expect_some "uninstall.sh から削除対象を読み取れる" ${#removed}
+expect_none "リンク先がすべて uninstall.sh の削除対象にある" ${(f)"$(
+  for l in $links; do
+    (( ${removed[(Ie)${l##* }]} )) || print -r -- "${l##* }"
+  done
+)"}
+expect_none "サブフォルダへのリンクより前に、そのフォルダの mkdir -p がある" ${(f)"$(
+  for l in $links; do
+    dst="${l##* }"
+    [[ "${dst:h}" == "~" ]] && continue
+    mk=$(grep -nxF "mkdir -p ${dst:h}" "$link_sh" | head -1 | cut -d: -f1)
+    ln=$(grep -nF " $dst" "$link_sh" | head -1 | cut -d: -f1)
+    [[ -n "$mk" && -n "$ln" && "$mk" -lt "$ln" ]] || print -r -- "$dst"
+  done
+)"}
+
+section "Brewfile"
+readonly -i brew_lines=$(grep -cE '^(brew|cask|mas) ' "$brewfile" 2>/dev/null)
+expect_some "Brewfile からパッケージを読み取れる" $brew_lines
+# config.sh classifies lines with these three patterns; anything else is silently dropped from a selection.
+expect_none "全行が config.sh の解析できる形（brew / cask / mas）" ${(f)"$(
+  unexpected_lines '^(brew "[^"]+"|cask "[^"]+"|mas "[^"]+", id: [0-9]+)$' "$brewfile"
+)"}
+expect_none "同じ行が重複していない" ${(f)"$(grep -v '^$' "$brewfile" 2>/dev/null | sort | uniq -d)"}
+if (( ! ${steps[(Ie)mise.sh]} )) || grep -qx 'brew "mise"' "$brewfile" 2>/dev/null; then
+  ok "mise.sh が使う mise が Brewfile にある"
+else
+  ng "mise.sh が使う mise が Brewfile にある" 'brew "mise" の行が無い'
+fi
+
+section "mise の設定（files/mise/config.toml）"
+readonly -a tools=(${(f)"$(
+  awk '/^\[tools\]/{f=1; next} /^\[/{f=0} f && /^[^#]*=/{sub(/ *=.*/, ""); gsub(/"/, ""); print}' "$mise_config" 2>/dev/null
+)"})
+expect_some "[tools] からツールを読み取れる" ${#tools}
+expect_none "各行がコメント・セクション名・「キー = 値」のいずれか" ${(f)"$(
+  unexpected_lines '^(#.*|\[[a-z_.]+\]|("[^"]+"|[A-Za-z0-9_-]+) = .+)$' "$mise_config"
+)"}
+readonly -a npm_tools=(${(M)tools:#npm:*})
+if (( ${#npm_tools} == 0 || ${tools[(Ie)node]} )); then
+  ok "npm: で始まるツールがあるなら node もある"
+else
+  ng "npm: で始まるツールがあるなら node もある" "node が [tools] に無い"
+fi
+
+section "案内文（scripts/lib/messages.sh）"
+# "<key> <number of %s / %d placeholders>" for every message assigned inside the given loader function.
+message_table() {
+  awk -v fn="$1" '
+    $0 ~ "^" fn "\\(\\)" {f=1; next}
+    f && /^}/ {exit}
+    f && match($0, /^ *_MSG\[[a-z_]+\]=/) {
+      key = substr($0, RSTART, RLENGTH); gsub(/^ *_MSG\[|\]=$/, "", key)
+      value = substr($0, RSTART + RLENGTH)
+      print key, gsub(/%[sd]/, "&", value)
+    }
+  ' "$messages_sh" 2>/dev/null | LC_ALL=C sort
+}
+readonly -a ja_table=(${(f)"$(message_table _load_ja)"}) en_table=(${(f)"$(message_table _load_en)"})
+readonly -a ja_keys=(${ja_table%% *}) en_keys=(${en_table%% *})
+# messages.sh itself is left out: its definitions would otherwise count as uses.
+readonly -a lib_files=("$ROOT"/scripts/lib/*.sh)
+readonly -a message_users=("$install_sh" "$ROOT"/scripts/*.sh ${lib_files:#${(b)messages_sh}})
+readonly -a used_keys=(${(f)"$(
+  grep -ohE '_MSG\[[a-z_]+\]' $message_users 2>/dev/null | grep -oE '\[[a-z_]+\]' | tr -d '[]' | LC_ALL=C sort -u
+)"})
+expect_some "日本語の案内文を読み取れる" ${#ja_keys}
+expect_some "英語の案内文を読み取れる" ${#en_keys}
+expect_some "スクリプトが使う案内文のキーを読み取れる" ${#used_keys}
+expect_none "日本語と英語でキーが一致している" ${ja_keys:|en_keys} ${en_keys:|ja_keys}
+expect_none "同じキーの %s / %d の数が日本語と英語で一致している" ${${ja_table:|en_table}%% *}
+expect_none "スクリプトが使うキーがすべて定義されている" ${used_keys:|ja_keys}
+expect_none "定義されたキーがすべて使われている" ${ja_keys:|used_keys}
+
+section "Dock（files/dock/apps.txt）"
+readonly -i dock_lines=$(grep -c . "$dock_apps" 2>/dev/null)
+expect_some "Dock のアプリを読み取れる" $dock_lines
+# system_config.sh skips anything that is not an existing directory, so a malformed line disappears silently.
+expect_none "各行が .app で終わる絶対パス" ${(f)"$(unexpected_lines '^/.+\.app$' "$dock_apps")"}
+expect_none "同じアプリが重複していない" ${(f)"$(grep -v '^$' "$dock_apps" 2>/dev/null | sort | uniq -d)"}
+
+section "マシン固有の設定（config.ini）"
+readonly -a config_keys=(${(f)"$(
+  grep -ohE 'read_config "name" "[a-z_]+"' "$ROOT"/scripts/*.sh 2>/dev/null | grep -oE '"[a-z_]+"$' | tr -d '"' | LC_ALL=C sort -u
+)"})
+expect_some "スクリプトが読む config.ini のキーを読み取れる" ${#config_keys}
+if grep -qx '\[name\]' "$config_example" 2>/dev/null; then
+  ok "config.ini.example に [name] セクションがある"
+else
+  ng "config.ini.example に [name] セクションがある"
+fi
+expect_none "読まれるキーがすべて config.ini.example にある" ${(f)"$(
+  for k in $config_keys; do
+    grep -q "^$k = " "$config_example" 2>/dev/null || print -r -- "$k"
+  done
+)"}
+expect_none "読まれるキーをすべて config.sh が書き出す" ${(f)"$(
+  for k in $config_keys; do
+    grep -qF "echo \"$k = " "$config_sh" 2>/dev/null || print -r -- "$k"
+  done
+)"}
+expect_none "マシン固有のファイルが .gitignore に入っている" ${(f)"$(
+  for f in config.ini .brewfile_selected; do
+    grep -qxF "$f" "$gitignore" 2>/dev/null || print -r -- "$f"
+  done
+)"}
+
+section "vim"
+# vimrc resolves its own symlink and loads the toml files next to it.
+expect_none "vimrc と dein の toml が同じフォルダにある" ${(f)"$(
+  for f in vimrc dein.toml dein_lazy.toml; do
+    [[ -f "$ROOT/files/vim/$f" ]] || print -r -- "files/vim/$f"
+  done
+)"}
+
+section "説明（CLAUDE.md）"
+readonly -a documented_steps=(${(f)"$(
+  grep -oE '^[0-9]+\. `scripts/[a-z_]+\.sh`' "$claude_md" 2>/dev/null | grep -oE '[a-z_]+\.sh'
+)"})
+expect_some "CLAUDE.md から手順の一覧を読み取れる" ${#documented_steps}
+if [[ "${(j:,:)documented_steps}" == "${(j:,:)steps}" ]]; then
+  ok "CLAUDE.md の手順一覧が install.sh と同じ並び"
+else
+  ng "CLAUDE.md の手順一覧が install.sh と同じ並び" "CLAUDE.md: ${(j:,:)documented_steps} / install.sh: ${(j:,:)steps}"
+fi
+expect_none "リンク先がすべて CLAUDE.md に載っている" ${(f)"$(
+  for l in $links; do
+    grep -qF -- "${l##* }" "$claude_md" 2>/dev/null || print -r -- "${l##* }"
+  done
+)"}
+
+print -r -- $'\n'"結果: ok $pass / FAIL $fail"
+(( fail == 0 ))
