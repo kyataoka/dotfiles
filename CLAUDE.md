@@ -36,12 +36,11 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 2. `scripts/init.sh` — Xcode CLI Tools、Rosetta 2、Prezto、Homebrew
 3. `scripts/link.sh` — `files/` の設定ファイルを `~/` へ `ln -sf`
 4. `scripts/brew.sh` — `brew bundle`
-5. `scripts/mise.sh` — `mise install`（`files/mise/config.toml` に書いた Node.js・Go・Flutter・Java・Rust の最新版）
-6. `scripts/node.sh` — yarn・pnpm をグローバルインストール
-7. `scripts/system_config.sh` — macOS システム設定
+5. `scripts/mise.sh` — `mise install`（`files/mise/config.toml` に書いた Node.js・Go・Flutter・Java・Rust と、pnpm・yarn・ccstatusline）
+6. `scripts/system_config.sh` — macOS システム設定
 
 - 各ステップは source ではなく**別プロセス**として実行される。ステップを追加するときは実行権限と `scripts` 配列への追記が必要。
-- シェルの状態はステップ間で引き継がれない。`brew`・`mise`・`npm` への PATH は、`brew.sh` 以降の各スクリプトが冒頭の `source ~/.zshrc || true` で得ており、その実体は `link.sh` が張った `files/zsh/zshrc`（`npm` は zshrc 内の `mise activate` が通す）。
+- シェルの状態はステップ間で引き継がれない。`brew`・`mise` への PATH は、`brew.sh` 以降の各スクリプトが冒頭の `source ~/.zshrc || true` で得ており、その実体は `link.sh` が張った `files/zsh/zshrc`。
 - `set -e` があるのは `scripts/*.sh` と `update_brewfile.sh`。`install.sh`（`run_script` が失敗時に停止させる）と `uninstall.sh` には無い。
 
 ### `scripts/lib/`（source して使う共有部品）
@@ -55,7 +54,7 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 - **パッケージ選択** — `config.sh` が Brewfile を行単位の正規表現（`brew "名前"` / `cask "名前"` / `mas "名前", id: …`）で分類し、選ばれた行を `.brewfile_selected`（gitignore 対象）に書き出す。`brew.sh` はこのファイルがあればそれを、無ければ Brewfile 全体を `brew bundle` に渡す。`brew bundle` が失敗しても即終了せず、続行するかを尋ねる。`.brewfile_selected` は完走時（失敗後に続行を選んだ場合を含む）に削除され、続行を断って終了した場合は残る。
 - **Brewfile** — `update_brewfile.sh` が `brew bundle dump --force` で丸ごと再生成し、さらに `brew leaves` に無い formula 行（ほかの formula から依存されているもの。明示的に入れたものも含む）を取り除く。現状は全行が上記の単純な形式で、`config.sh` の解析はそれを前提にしている。
 - **Dock** — `files/dock/apps.txt` に 1 行 1 アプリのパスを並び順どおりに書く。`system_config.sh` は Dock を全消去してからこの順に追加し、存在しないパスは飛ばす。`dockutil` と `defaultbrowser` は未導入なら一時的に入れ、使用後に削除する。
-- **実行時ツール（mise）** — 入れる言語は `files/mise/config.toml` に書く（すべて最新版を指す指定）。`link.sh` がこれを `~/.config/mise/config.toml` へリンクし、`mise.sh` が `mise install` で導入する。`zshrc` は `~/.asdf/shims` があれば asdf を、無ければ mise を有効にする。asdf から移行していない Mac の動作を変えないための分岐で、その Mac で `~/.asdf` を消すと mise に切り替わる。zshrc は mise の導入前（`link.sh` の直後）から読まれるので、mise の行は `command -v mise` で保護している。`set -e` の下では 1 つでも導入に失敗するとセットアップが止まるため、`npm:` で始まるツールは設定に入れていない（mise 2026.12.1 で、発行元の検証に必要な通信ができず導入に失敗した）。
+- **実行時ツール（mise）** — 入れる言語と、Node.js の版をまたいで使うコマンド（pnpm・yarn・ccstatusline）は `files/mise/config.toml` に書く。`npm install -g` で入れたものは、その時の Node.js の版の中にしか入らず、版を上げると使えなくなるので、残したいコマンドはここに足す。yarn だけ `1` 系を指定し（`latest` は 4 系で、以前 `npm install -g yarn` が入れていた 1.22 系とは別系統）、ほかは最新版を指す。`link.sh` がこれを `~/.config/mise/config.toml` へリンクし、`mise.sh` が `mise install` で導入する。`zshrc` は `~/.asdf/shims` があれば asdf を、無ければ mise を有効にする。asdf から移行していない Mac の動作を変えないための分岐で、その Mac で `~/.asdf` を消すと mise に切り替わる。zshrc は mise の導入前（`link.sh` の直後）から読まれるので、mise の行は `command -v mise` で保護している。`set -e` の下では 1 つでも導入に失敗するとセットアップが止まる。pnpm と `npm:` で始まるツールは導入時に発行元を検証するため外部と通信し、mise 2026.12.1 の macOS 版ではこの通信ができず導入に失敗した（2026.12.7 では通る。リリースノート上の修正は 2026.12.2）。
 - **マシン固有設定** — `config.ini`（gitignore 対象、雛形は `config.ini.example`）の `[name]` セクションを `system_config.sh` が `read_config` で読み、`scutil --set` に渡す。
 - **リンク対象の列挙** — リンクするファイルは `link.sh` に、削除するファイルは `uninstall.sh` に直書きされている（`files/` を走査してはいない）。ドットファイルを追加するときは両方に追記する。`ln -sf` は既存ファイルをバックアップなしで置き換える。
 - **vim** — リンクされるのは `vimrc` だけ。`vimrc` は自身のシンボリックリンクを解決し、同じディレクトリの `dein.toml`・`dein_lazy.toml` を参照する（`dein#load_state` のブロック内）。toml は `vimrc` と同じディレクトリに置いておく必要がある。
@@ -64,7 +63,7 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 
 セットアップ済みの Mac では `~/.zshrc`・`~/.zpreztorc`・`~/.vimrc`・`~/.tmux.conf`・`~/.gitconfig`・`~/.gitignore`・`~/.config/mise/config.toml` がこのリポジトリの `files/` を指している。
 
-- この 7 ファイル（と `vimrc` 経由で読まれる dein の toml）は、編集して保存した時点でその Mac の設定が変わる。mise の設定は、保存した時点で mise が使う版の解決に効く。`files/brew/Brewfile` と `files/dock/apps.txt` はスクリプト実行時に読まれるだけ。
+- この 7 ファイル（と `vimrc` 経由で読まれる dein の toml）は、編集して保存した時点でその Mac の設定が変わる。mise の設定は、保存した時点で mise が使う版の解決に効く（ツールを書き足すと、その Mac では導入するまで未導入の扱いになる）。`files/brew/Brewfile` と `files/dock/apps.txt` はスクリプト実行時に読まれるだけ。
 - `files/git/gitignore` は全リポジトリに効くグローバル excludes、`files/git/gitconfig` は 1Password の `op-ssh-sign` による SSH 署名（`commit.gpgsign = true`）を有効にしている。
 - 逆に、`~/.zshrc` への追記はシンボリックリンク越しに `files/zsh/zshrc` へ書き込まれ、コミットするまで未コミット差分として残る。
 
@@ -78,7 +77,7 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 - **2024-04〜05** — 設定ファイルを `files/` に集約（`bced4f1`）、`config.ini` を導入（`c33ad67`・`8b92465`）、`Makefile` を廃してセットアップ手順の呼び出しを `install.sh` の `scripts` 配列に置き換え（`89af89f`）、`set -e`（`cf01078`）、対話式の `config.sh`、sudo keep-alive・`caffeinate`・再起動確認を追加。
 - **2025-05**（`d3c9ca9`）— `asdf global` を `asdf set --home` に置換し、golang を追加。
 - **2026-02** — `CLAUDE.md`（`2f30bb4`）、パッケージ選択 UI（`0442b40`）、`lib/common.sh`（`b6ebec1`）、`bin/` → `scripts/`（`8a82892`）、`files/<ツール>/` への再編（`9b440b2`）、日英メッセージ（`263679f`）、一時 NOPASSWD（`9c89464`）、`files/dock/apps.txt`（`6564a34`）、フルディスクアクセスの自動判定（`59551f3`）。
-- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。
+- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。
 
 一度採用して取り下げた方式（同じ案を出し直さないための記録）:
 
@@ -91,6 +90,7 @@ zsh -n <script>       # 構文チェックのみ（リポジトリ付属の仕�
 - `gitconfig` の include と `vimrc` の toml パスにあった `~/dotfiles` 固定 — `5a5745d` で除去。
 - `Brewfile.lock.json` の追跡 — `0d0dadf` で追加、`9b440b2` で削除（gitignore は `b6ebec1`）。
 - asdf のバージョン固定 — `c07f69e`（flutter）と `d1a3cd0`（nodejs）で `asdf latest` に。
-- asdf による実行時ツールの導入（`scripts/asdf.sh`、対象は Node.js・Flutter・Golang）— `eb5923b` で導入、2026-12 に mise（`scripts/mise.sh` と `files/mise/config.toml`）へ置き換え。
+- asdf による実行時ツールの導入（`scripts/asdf.sh`、対象は Node.js・Flutter・Golang）— `eb5923b` で導入、2026-12 に mise（`scripts/mise.sh` と `files/mise/config.toml`）へ置き換え（`a9d9760`）。
+- `npm install -g` による yarn・pnpm の導入（`scripts/node.sh`）— `eb5923b` で `bin/npm.sh` として導入（当時は yarn のみ）、`c13d7d9` で `node.sh` に改名、2026-12 に mise の設定へ移して削除。
 
 README の「自動化できなかったもの」節にあった「Status Menu の表示設定」は、`8c5bb96` で自動化され、`1f26e34` で節から外れた。

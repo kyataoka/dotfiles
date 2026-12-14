@@ -4,3 +4,7 @@ go = "latest"
 flutter = "latest"
 java = "temurin"
 rust = { version = "latest", components = ["rust-analyzer"] }
+pnpm = "latest"
+# "latest" would be Yarn 4 (Berry); "1" is Yarn Classic, which `npm install -g yarn` used to provide
+yarn = "1"
+"npm:ccstatusline" = "latest"

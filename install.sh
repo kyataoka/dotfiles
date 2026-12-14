@@ -70,7 +70,6 @@ scripts=(
   "link.sh"
   "brew.sh"
   "mise.sh"
-  "node.sh"
   "system_config.sh"
 )
 
