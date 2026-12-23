@@ -111,8 +111,14 @@ elif confirm "${_MSG[select_packages]}"; then
   typeset -A mas_ids
   while IFS= read -r line; do
     if [[ "$line" =~ '^mas "(.+)", id: ([0-9]+)' ]]; then
-      mas_items+=("${match[1]}")
-      mas_ids+=("${match[1]}" "${match[2]}")
+      # Two apps can share a name (an older and a newer edition). The screen and the skip list
+      # go by the label, so a repeated name gets its ID appended.
+      mas_label="${match[1]}"
+      if (( ${+mas_ids[$mas_label]} )); then
+        mas_label="${match[1]} (${match[2]})"
+      fi
+      mas_items+=("$mas_label")
+      mas_ids+=("$mas_label" "${match[2]}")
     fi
   done < "$BREWFILE"
 
