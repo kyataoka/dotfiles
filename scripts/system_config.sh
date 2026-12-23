@@ -2,6 +2,7 @@
 set -e
 
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
+source "$ROOT_DIR/scripts/lib/messages.sh"
 
 source ~/.zshrc || true
 
@@ -9,20 +10,27 @@ source ~/.zshrc || true
 # Change default browser
 ###############################################################################
 
-# if defaultbrowser is not installed, install it. and uninstall after use
-if ! command -v defaultbrowser &> /dev/null; then
-  IS_DEFAULTBROWSER_INSTALLED=false
-  brew install defaultbrowser
+# Chrome is missing when it was left out of the package selection or failed to install.
+# defaultbrowser exits with an error for a browser that is not installed, which would
+# stop this script before any setting below is applied.
+if [ -d "/Applications/Google Chrome.app" ]; then
+  # if defaultbrowser is not installed, install it. and uninstall after use
+  if ! command -v defaultbrowser &> /dev/null; then
+    IS_DEFAULTBROWSER_INSTALLED=false
+    brew install defaultbrowser
+  else
+    IS_DEFAULTBROWSER_INSTALLED=true
+  fi
+
+  # Set default browser to chrome
+  defaultbrowser chrome
+
+  # uninstall defaultbrowser if it was not installed
+  if [ "$IS_DEFAULTBROWSER_INSTALLED" = false ]; then
+    brew uninstall defaultbrowser
+  fi
 else
-  IS_DEFAULTBROWSER_INSTALLED=true
-fi
-
-# Set default browser to chrome
-defaultbrowser chrome
-
-# uninstall defaultbrowser if it was not installed
-if [ "$IS_DEFAULTBROWSER_INSTALLED" = false ]; then
-  brew uninstall defaultbrowser
+  echo "${_MSG[chrome_missing]}"
 fi
 
 ###############################################################################
@@ -171,6 +179,9 @@ for app in "${applications[@]}"; do
 done
 
 # Add directories to dock
+# The screenshot folder has to exist first: dockutil adds a missing path as a plain file
+# instead of a folder stack. It is also the screenshot location set further below.
+mkdir -p "$HOME/Documents/screenshot"
 dockutil --add "$HOME/Downloads" --position 1 --section others --view fan --display stack --sort dateadded --no-restart > /dev/null
 dockutil --add "$HOME/Documents/screenshot" --position 2 --section others --view grid --display stack --sort dateadded --no-restart > /dev/null
 
@@ -249,8 +260,7 @@ defaults write -g PMPrintingExpandedStateForPrint -bool true
 defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
 defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
 
-# Set screenshot location
-mkdir -p "$HOME/Documents/screenshot"
+# Set screenshot location (the folder is created in the Dock settings above)
 defaults write com.apple.screencapture location -string "$HOME/Documents/screenshot"
 
 # Set install application updates from the App Store to ON

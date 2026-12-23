@@ -3,24 +3,21 @@ set -e
 
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
+source "$ROOT_DIR/scripts/lib/confirm.sh"
 
 # config
 new_config_file="$CONFIG_FILE"
 
 # If the configuration file exists, ask the user if they want to overwrite it
-if [ -f "$new_config_file" ]; then
-  if read -q "response?${_MSG[config_exists]}"; then
-    echo
-  else
-    echo
-    # 既存の設定を使って続行（パッケージ選択へ進む）
-  fi
-fi
-
-if [[ "$response" == "y" || ! -f "$new_config_file" ]]; then
+# （上書きしない場合は既存の設定を使って続行し、パッケージ選択へ進む）
+if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
   # prompt
   echo "${_MSG[enter_settings]}"
-  read "computer_name?${_MSG[enter_computer_name]}"
+  # The computer name has no default, so an empty answer is asked again
+  computer_name=""
+  while [ -z "$computer_name" ]; do
+    read "computer_name?${_MSG[enter_computer_name]}" || exit 1
+  done
 
   # Generate a default hostname based on the computer name
   # Convert to lowercase, replace spaces with hyphens, and remove apostrophes
@@ -44,12 +41,10 @@ if [[ "$response" == "y" || ! -f "$new_config_file" ]]; then
   echo "hostname = $hostname"
   echo "local_hostname = $local_hostname"
 
-  if ! read -q "response?${_MSG[save_config]}"; then
-    echo
+  if ! confirm "${_MSG[save_config]}"; then
     echo "${_MSG[exit]}"
     exit 1
   fi
-  echo
 
   # 新しい設定ファイルを作成し、設定を書き込む
   {
@@ -64,10 +59,10 @@ fi
 
 # パッケージ選択
 echo ""
-if read -q "select_packages?${_MSG[select_packages]}"; then
-  echo ""
+if confirm "${_MSG[select_packages]}"; then
   source "$ROOT_DIR/scripts/lib/checkbox.sh"
-  trap 'tput cnorm; tput sgr0' INT TERM
+  # Without the exit, Ctrl-C would only restore the cursor and the selection would go on
+  trap 'tput cnorm; tput sgr0; exit 130' INT TERM
 
   # Brewfileからアイテムを種類別に抽出
   brew_items=()
@@ -134,7 +129,6 @@ if read -q "select_packages?${_MSG[select_packages]}"; then
   total=$(( ${#selected_brew[@]} + ${#selected_cask[@]} + ${#selected_mas[@]} ))
   printf "${_MSG[select_complete]}\n" "$total"
 else
-  echo ""
   # 全パッケージをインストール（選択ファイルがあれば削除）
   rm -f "$SELECTED_BREWFILE"
   echo "${_MSG[install_all]}"

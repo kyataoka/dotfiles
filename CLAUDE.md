@@ -14,14 +14,15 @@ macOS（Apple Silicon 前提。`/opt/homebrew` をハードコード）のドッ
 ./install.sh          # フルセットアップ（対話式）
 ./update_brewfile.sh  # 現在の Homebrew 構成で files/brew/Brewfile を上書き再生成
 ./uninstall.sh        # パッケージとドットファイルの削除
-zsh tests/check.zsh   # 整合性チェック（ファイルを読むだけ。どこにも書き込まない）
+zsh tests/check.zsh         # 整合性チェック（ファイルを読むだけ。どこにも書き込まない）
+zsh tests/confirm_test.zsh  # 確認の質問（confirm）の動作テスト（パイプで答えを流す。どこにも書き込まない）
 ```
 
-`tests/check.zsh` が確かめるのは、構文とファイル同士の食い違いが無いことまで。スクリプトを実際に動かすテストとドライランの仕組みは無いので、セットアップが新しい Mac で動くかどうかは分からない。
+テストが確かめるのは、構文、ファイル同士の食い違いが無いこと、`confirm` 関数の動作まで。セットアップスクリプトを実際に動かすテストとドライランの仕組みは無いので、セットアップが新しい Mac で動くかどうかは分からない。
 
-**ほとんどのスクリプトは実行中の Mac 本体を書き換える**（リポジトリ内にしか書かないのは `scripts/config.sh` だけ）。動作確認のために実行せず、ユーザーの明示的な指示があるときだけ実行する。変更の検証は読解と `zsh tests/check.zsh` に留め、変更のたびに実行して FAIL が無いことを確かめる。
+**ほとんどのスクリプトは実行中の Mac 本体を書き換える**（リポジトリ内にしか書かないのは `scripts/config.sh` だけ）。動作確認のために実行せず、ユーザーの明示的な指示があるときだけ実行する。変更の検証は読解と上の 2 つのテストに留め、変更のたびに実行して FAIL が無いことを確かめる。
 
-- `install.sh` — 任意で `/etc/sudoers.d/dotfiles_nopasswd` を一時作成し（EXIT trap で削除）、最後に再起動を尋ねる
+- `install.sh` — 任意で `/etc/sudoers.d/dotfiles_nopasswd` を一時作成し（終了時に削除。下の「パスワード省略」を参照）、最後に再起動を尋ねる
 - `scripts/system_config.sh` — `scutil`・`launchctl`・`pmset`・`defaults write`、Dock の全消去と再構築、既定ブラウザの変更
 - `uninstall.sh` — 現在の Homebrew 構成を `backup/Brewfile_backup_<日時>` にダンプしたうえで、Homebrew の全パッケージ・MAS アプリ・グローバル npm パッケージ・Homebrew 本体・`~/` のドットファイルを削除する。`system_config.sh` が加えたシステム設定は元に戻さない
 - `update_brewfile.sh` — `brew update` を実行し、Brewfile を上書きする
@@ -42,30 +43,39 @@ zsh tests/check.zsh   # 整合性チェック（ファイルを読むだけ。�
 - 各ステップは source ではなく**別プロセス**として実行される。ステップを追加するときは実行権限と `scripts` 配列への追記が必要。
 - シェルの状態はステップ間で引き継がれない。`brew`・`mise` への PATH は、`brew.sh` 以降の各スクリプトが冒頭の `source ~/.zshrc || true` で得ており、その実体は `link.sh` が張った `files/zsh/zshrc`。
 - `set -e` があるのは `scripts/*.sh` と `update_brewfile.sh`。`install.sh`（`run_script` が失敗時に停止させる）と `uninstall.sh` には無い。
+- **パスワード省略** — `install.sh` は希望されたら、sudo のパスワードを不要にする規則を `/etc/sudoers.d/dotfiles_nopasswd` に置く。Homebrew は管理者権限が要る処理の前に sudo の認証の記録を自分で消すので（`brew` 同梱の `utils/sudo.sh` の `--reset-timestamp`。Homebrew 7.0.19 のソースを読んだ結果で、実行して確かめてはいない）、keep-alive は brew には効かない。
+  - 規則には 24 時間の期限（`NOTAFTER`）を書く。下書きを一時ファイルに作って `visudo -c` で検査してから置く（壊れたファイルを `/etc/sudoers.d` に置くと sudo 自体が動かなくなる）。期限後に規則が無効になることは実機で確かめていない。
+  - 後始末（`cleanup`）は EXIT・INT・TERM の trap で呼ぶ。zsh は Ctrl-C や `kill` で終わるとき EXIT trap を実行しないので、INT と TERM を `exit` に変えている。ウインドウを閉じた場合（HUP）は zsh が EXIT trap を実行するので trap は足していない。trap はファイルを置く行より前に仕掛け、`cleanup` の中では信号を無視する（途中の Ctrl-C で削除が止まらないように）。
+  - 強制終了や電源断で残ったファイルは、次回の起動時に削除する。
+- **確認の質問** — `(y/n)` の質問は `scripts/lib/confirm.sh` の `confirm` を使い、`read -q` を直接使わない。`read -q` は 1 文字だけ読むので、続けて押された Enter が次の入力に流れる（次の質問が「いいえ」になる、コンピュータ名が空になる、選択画面の 1 ページ目が確定する）。
+- **道具が無い場合** — パッケージ選択で外されたか導入に失敗した道具に、後の手順が頼らないようにする。`mise.sh` は mise が無ければ案内を出して正常終了し、`system_config.sh` は Chrome が無ければ既定ブラウザの変更だけ飛ばす（`defaultbrowser` は未導入のブラウザを指定するとエラー終了し、`set -e` で以降の設定が 1 つも入らなくなる）。
 
 ### `scripts/lib/`（source して使う共有部品）
 
 - `common.sh` — `ROOT_DIR`・`CONFIG_FILE`・`BREWFILE`・`SELECTED_BREWFILE` と `read_config <section> <key>`。source されたファイル内の `$0` がそのファイル自身を指すという zsh 固有の挙動で `ROOT_DIR` を求めている。ルート直下の 3 スクリプトはこれを使わず、自前でルートを求める。
 - `messages.sh` — プロンプトや案内文は連想配列 `_MSG` 経由。`AppleLanguages` の先頭が `ja` なら日本語、それ以外は英語。文言を足すときは `_load_ja` と `_load_en` の両方に同じキーを追加する。
-- `checkbox.sh` — 外部ツール不要のチェックボックス TUI。`checkbox_select` の結果は `CHECKBOX_RESULT` 配列に入る。先に `messages.sh` を source しておく必要がある。
+- `checkbox.sh` — 外部ツール不要のチェックボックス TUI。`checkbox_select` の結果は `CHECKBOX_RESULT` 配列に入る。先に `messages.sh` を source しておく必要がある。`config.sh` は選択画面の間、Ctrl-C でカーソルを戻して終了する trap を仕掛ける（終了しない trap だと選択が続き、終わった直後に親の `install.sh` が止まる）。
+- `confirm.sh` — `confirm <質問>` は 1 行読み、`y`・`yes`（全角の `ｙ` も可）なら 0、`n`・`no` なら 1 を返す。それ以外は案内を出して聞き直し、入力が尽きたら 1 を返す。先に `messages.sh` を source しておく必要がある。
 
 ### ファイルをまたぐ結合
 
 - **パッケージ選択** — `config.sh` が Brewfile を行単位の正規表現（`brew "名前"` / `cask "名前"` / `mas "名前", id: …`）で分類し、選ばれた行を `.brewfile_selected`（gitignore 対象）に書き出す。`brew.sh` はこのファイルがあればそれを、無ければ Brewfile 全体を `brew bundle` に渡す。`brew bundle` が失敗しても即終了せず、続行するかを尋ねる。`.brewfile_selected` は完走時（失敗後に続行を選んだ場合を含む）に削除され、続行を断って終了した場合は残る。
 - **Brewfile** — `update_brewfile.sh` が `brew bundle dump --force` で丸ごと再生成し、さらに `brew leaves` に無い formula 行（ほかの formula から依存されているもの。明示的に入れたものも含む）を取り除く。現状は全行が上記の単純な形式で、`config.sh` の解析はそれを前提にしている。
-- **Dock** — `files/dock/apps.txt` に 1 行 1 アプリのパスを並び順どおりに書く。`system_config.sh` は Dock を全消去してからこの順に追加し、存在しないパスは飛ばす。`dockutil` と `defaultbrowser` は未導入なら一時的に入れ、使用後に削除する。
-- **実行時ツール（mise）** — 入れる言語と、Node.js の版をまたいで使うコマンド（pnpm・yarn・ccstatusline）は `files/mise/config.toml` に書く。`npm install -g` で入れたものは、その時の Node.js の版の中にしか入らず、版を上げると使えなくなるので、残したいコマンドはここに足す。yarn だけ `1` 系を指定し（`latest` は 4 系で、以前 `npm install -g yarn` が入れていた 1.22 系とは別系統）、ほかは最新版を指す。`link.sh` がこれを `~/.config/mise/config.toml` へリンクし、`mise.sh` が `mise install` で導入する。`zshrc` は `~/.asdf/shims` があれば asdf を、無ければ mise を有効にする。asdf から移行していない Mac の動作を変えないための分岐で、その Mac で `~/.asdf` を消すと mise に切り替わる。zshrc は mise の導入前（`link.sh` の直後）から読まれるので、mise の行は `command -v mise` で保護している。`set -e` の下では 1 つでも導入に失敗するとセットアップが止まる。pnpm と `npm:` で始まるツールは導入時に発行元を検証するため外部と通信し、mise 2026.12.1 の macOS 版ではこの通信ができず導入に失敗した（2026.12.7 では通る。リリースノート上の修正は 2026.12.2）。
+- **Dock** — `files/dock/apps.txt` に 1 行 1 アプリのパスを並び順どおりに書く。`system_config.sh` は Dock を全消去してからこの順に追加し、存在しないパスは飛ばす。Dock に追加するフォルダ（`~/Documents/screenshot`）は追加の前に作る（`dockutil` は存在しないパスをフォルダではなくファイルとして追加する）。`dockutil` と `defaultbrowser` は未導入なら一時的に入れ、使用後に削除する。
+- **実行時ツール（mise）** — 入れる言語と、Node.js の版をまたいで使うコマンド（pnpm・yarn・ccstatusline）は `files/mise/config.toml` に書く。`npm install -g` で入れたものは、その時の Node.js の版の中にしか入らず、版を上げると使えなくなるので、残したいコマンドはここに足す。yarn だけ `1` 系を指定し（`latest` は 4 系で、以前 `npm install -g yarn` が入れていた 1.22 系とは別系統）、ほかは最新版を指す。`link.sh` がこれを `~/.config/mise/config.toml` へリンクし、`mise.sh` が `mise install` で導入する。`zshrc` は `~/.asdf/shims` があれば asdf を、無ければ mise を有効にする。asdf から移行していない Mac の動作を変えないための分岐で、その Mac で `~/.asdf` を消すと mise に切り替わる。zshrc は mise の導入前（`link.sh` の直後）から読まれるので、mise の行は `command -v mise` で保護している。`mise install` が失敗した場合は、`brew.sh` と同じく続行するかを尋ねる。pnpm と `npm:` で始まるツールは導入時に発行元を検証するため外部と通信し、mise 2026.12.1 の macOS 版ではこの通信ができず導入に失敗した（2026.12.7 では通る。リリースノート上の修正は 2026.12.2）。
 - **マシン固有設定** — `config.ini`（gitignore 対象、雛形は `config.ini.example`）の `[name]` セクションを `system_config.sh` が `read_config` で読み、`scutil --set` に渡す。
 - **リンク対象の列挙** — リンクするファイルは `link.sh` に、削除するファイルは `uninstall.sh` に直書きされている（`files/` を走査してはいない）。ドットファイルを追加するときは両方に追記する。`ln -sf` は既存ファイルをバックアップなしで置き換える。
 - **vim** — リンクされるのは `vimrc` だけ。`vimrc` は自身のシンボリックリンクを解決し、同じディレクトリの `dein.toml`・`dein_lazy.toml` を参照する（`dein#load_state` のブロック内）。toml は `vimrc` と同じディレクトリに置いておく必要がある。
 
-### `tests/check.zsh`（整合性チェック）
+### `tests/`（テスト）
 
-上の「ファイルをまたぐ結合」のうち、ファイルを読むだけで確かめられる決まりを照合する。git・brew・mise・ネットワークは使わない。
+`tests/confirm_test.zsh` は `scripts/lib/confirm.sh` をパイプ越しに動かして、答えの読み取り・聞き直し・入力が尽きた場合・次の入力に何も残さないことを確かめる。
 
-- **確かめる内容** — 構文（`zsh -n`）、`install.sh` の `scripts` 配列と `scripts/*.sh` の対応（存在・実行権限・`set -e`・配列に入っていないスクリプトが無いこと）、ルート直下の 3 スクリプトの実行権限、`link.sh` のリンク元の存在、リンク先と `uninstall.sh` の削除対象の対応、サブフォルダへのリンクより前に `mkdir -p` があること、Brewfile の行の形と重複、`mise.sh` が手順にあるなら Brewfile に `brew "mise"` があること、mise の設定の形、`npm:` で始まるツールがあるなら `node` もあること、`messages.sh` の日英のキーと `%s`・`%d` の数、使われているのに未定義のキーと定義されているのに未使用のキー、`apps.txt` の行の形と重複、`config.ini` のキー（読む側・雛形・`config.sh` の書き出し）、`.gitignore` に `config.ini` と `.brewfile_selected` があること、vim の toml の配置、この `CLAUDE.md` の手順一覧とリンク先の記載。
+`tests/check.zsh` は、上の「ファイルをまたぐ結合」と「セットアップフロー」の決まりのうち、ファイルを読むだけで確かめられるものを照合する。git・brew・mise・ネットワークは使わない。以下は `tests/check.zsh` について。
+
+- **確かめる内容** — 構文（`zsh -n`）、`install.sh` の `scripts` 配列と `scripts/*.sh` の対応（存在・実行権限・`set -e`・配列に入っていないスクリプトが無いこと）、ルート直下の 3 スクリプトの実行権限、`link.sh` のリンク元の存在、リンク先と `uninstall.sh` の削除対象の対応、サブフォルダへのリンクより前に `mkdir -p` があること、Brewfile の行の形と重複、`mise.sh` が手順にあるなら Brewfile に `brew "mise"` があること、mise の設定の形、`npm:` で始まるツールがあるなら `node` もあること、`messages.sh` の日英のキーと `%s`・`%d` の数、使われているのに未定義のキーと定義されているのに未使用のキー、`apps.txt` の行の形と重複、`config.ini` のキー（読む側・雛形・`config.sh` の書き出し）、`.gitignore` に `config.ini` と `.brewfile_selected` があること、vim の toml の配置、確認の質問が `confirm` を使い `read -q` を使っていないこと、`install.sh` の後始末の trap（EXIT・INT・TERM）が sudoers ファイルを置く行より前にあること、`mise.sh` が `command -v mise` を `mise install` より前に持つこと、この `CLAUDE.md` の手順一覧とリンク先の記載。
 - **確かめない内容** — Brewfile や `apps.txt` の中身が実際の Mac と合っているか、`system_config.sh` と `uninstall.sh` が何をするか、対話の流れ。
-- **解析の前提** — いまの書き方（`ln -sf "$ROOT_DIR"/files/… ~/…` の 1 行、`rm -rf` の継続行、`_MSG[キー]=` の 1 行代入、`read_config "name" "キー"`、この `CLAUDE.md` の番号付きの手順一覧）を前提に読み取る。書き方を変えると「読み取れる」のチェックが FAIL になるので、チェック側も合わせて直す。
+- **解析の前提** — いまの書き方（`ln -sf "$ROOT_DIR"/files/… ~/…` の 1 行、`rm -rf` の継続行、`_MSG[キー]=` の 1 行代入、`read_config "name" "キー"`、`confirm "…"` の呼び出し、行頭からの `trap … EXIT`・`INT`・`TERM`、`sudo install … "$SUDOERS_TMP"`、この `CLAUDE.md` の番号付きの手順一覧）を前提に読み取る。書き方を変えると「読み取れる」のチェックが FAIL になるので、チェック側も合わせて直す。
 - **引数** — リポジトリのルートを渡せる（省略時はスクリプト自身の位置から求める）。`git archive` で書き出したコミット済みの内容を確かめるときに使う。
 - **チェックを足すとき** — ファイルをまたぐ決まりを新しく作ったら、ここにもチェックを足す。足したチェックは、複製をわざと壊して FAIL になることを確かめる（導入時、行の形のチェック 3 つが正規表現の誤りを `2>/dev/null` で隠して常に通過していたのを、この方法で見つけた）。一覧を走査するチェックは、一覧が空だと何も見ずに通過するので、一覧ごとに「読み取れる」のチェックを置いている。
 
@@ -87,7 +97,7 @@ zsh tests/check.zsh   # 整合性チェック（ファイルを読むだけ。�
 - **2024-04〜05** — 設定ファイルを `files/` に集約（`bced4f1`）、`config.ini` を導入（`c33ad67`・`8b92465`）、`Makefile` を廃してセットアップ手順の呼び出しを `install.sh` の `scripts` 配列に置き換え（`89af89f`）、`set -e`（`cf01078`）、対話式の `config.sh`、sudo keep-alive・`caffeinate`・再起動確認を追加。
 - **2025-05**（`d3c9ca9`）— `asdf global` を `asdf set --home` に置換し、golang を追加。
 - **2026-02** — `CLAUDE.md`（`2f30bb4`）、パッケージ選択 UI（`0442b40`）、`lib/common.sh`（`b6ebec1`）、`bin/` → `scripts/`（`8a82892`）、`files/<ツール>/` への再編（`9b440b2`）、日英メッセージ（`263679f`）、一時 NOPASSWD（`9c89464`）、`files/dock/apps.txt`（`6564a34`）、フルディスクアクセスの自動判定（`59551f3`）。
-- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。整合性チェック `tests/check.zsh` を追加した（このリポジトリで初めてのテスト）。
+- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。整合性チェック `tests/check.zsh` を追加した（このリポジトリで初めてのテスト、`0919c15`）。確認の質問を `read -q` から 1 行読みの `confirm` に替え、中断時の後始末、sudoers の期限、道具が無い場合の扱いを直した。
 
 一度採用して取り下げた方式（同じ案を出し直さないための記録）:
 

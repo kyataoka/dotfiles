@@ -3,6 +3,7 @@ set -e
 
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
+source "$ROOT_DIR/scripts/lib/confirm.sh"
 
 source ~/.zshrc || true
 
@@ -19,11 +20,9 @@ brew bundle --verbose --file="$brewfile" || brew_exit=$?
 if [[ $brew_exit -ne 0 ]]; then
   echo "${_MSG[brew_bundle_failed]}"
   brew bundle check --verbose --file="$brewfile" || true
-  if ! read -q "response?${_MSG[brew_continue_prompt]}"; then
-    echo
+  if ! confirm "${_MSG[continue_prompt]}"; then
     exit 1
   fi
-  echo
 fi
 
 if [[ "$brewfile" == "$SELECTED_BREWFILE" ]]; then

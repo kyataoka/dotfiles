@@ -13,11 +13,20 @@ _load_ja() {
   _MSG[nopasswd_prompt]="セットアップ中のパスワード入力をスキップしますか？（一時的にsudoのパスワードを無効化します。セットアップ完了後に自動で元に戻ります） (y/n) "
   _MSG[nopasswd_enabled]="一時的なNOPASSWD設定を有効にしました"
   _MSG[nopasswd_removed]="一時的なNOPASSWD設定を削除しました"
+  _MSG[nopasswd_stale_removed]="前回のセットアップで残っていたNOPASSWD設定を削除しました"
+  _MSG[nopasswd_failed]="NOPASSWD設定を有効にできませんでした。パスワードを求められたら入力してください"
   _MSG[restart_prompt]="システムを再起動しますか？ (y/n) "
 
   # brew.sh
   _MSG[brew_bundle_failed]="一部のパッケージのインストールに失敗しました"
-  _MSG[brew_continue_prompt]="セットアップを続行しますか？ (y/n) "
+  _MSG[continue_prompt]="セットアップを続行しますか？ (y/n) "
+
+  # mise.sh
+  _MSG[mise_missing]="miseが見つからないため、ランタイムのインストールをスキップします"
+  _MSG[mise_install_failed]="一部のランタイムのインストールに失敗しました"
+
+  # system_config.sh
+  _MSG[chrome_missing]="Google Chromeが見つからないため、既定のブラウザの変更をスキップします"
 
   # config.sh
   _MSG[config_exists]="設定ファイルが既に存在します。上書きしますか？ (y/n) "
@@ -43,6 +52,9 @@ _load_ja() {
   _MSG[scroll_up]="▲ 他 %d 件"
   _MSG[scroll_down]="▼ 他 %d 件"
   _MSG[selected_count]="%d/%d 選択中"
+
+  # confirm.sh
+  _MSG[confirm_hint]="y か n を入力して Enter を押してください"
 }
 
 _load_en() {
@@ -55,11 +67,20 @@ _load_en() {
   _MSG[nopasswd_prompt]="Skip password prompts during setup? (Temporarily disables sudo password. Will be reverted automatically after setup.) (y/n) "
   _MSG[nopasswd_enabled]="Temporary NOPASSWD setting enabled"
   _MSG[nopasswd_removed]="Temporary NOPASSWD setting removed"
+  _MSG[nopasswd_stale_removed]="Removed a temporary NOPASSWD setting left over from a previous run"
+  _MSG[nopasswd_failed]="Could not enable the temporary NOPASSWD setting. Enter your password when asked."
   _MSG[restart_prompt]="Do you want to restart the system now? (y/n) "
 
   # brew.sh
   _MSG[brew_bundle_failed]="Some packages failed to install"
-  _MSG[brew_continue_prompt]="Do you want to continue setup? (y/n) "
+  _MSG[continue_prompt]="Do you want to continue setup? (y/n) "
+
+  # mise.sh
+  _MSG[mise_missing]="mise was not found; skipping the installation of runtimes"
+  _MSG[mise_install_failed]="Some runtimes failed to install"
+
+  # system_config.sh
+  _MSG[chrome_missing]="Google Chrome was not found; skipping the default browser change"
 
   # config.sh
   _MSG[config_exists]="Configuration file already exists. Do you want to overwrite it? (y/n) "
@@ -85,6 +106,9 @@ _load_en() {
   _MSG[scroll_up]="▲ %d more above"
   _MSG[scroll_down]="▼ %d more below"
   _MSG[selected_count]="%d/%d selected"
+
+  # confirm.sh
+  _MSG[confirm_hint]="Please type y or n, then press Enter"
 }
 
 # 言語判定
