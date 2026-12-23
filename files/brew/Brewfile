@@ -1,109 +1,280 @@
+tap "artemnovichkov/tap"
+tap "meta/fb", "https://github.com/meta/homebrew-fb.git"
+tap "mobile-dev-inc/tap"
+tap "oven-sh/bun"
+tap "saffsanity/sill"
+tap "supabase/tap"
+# Download with resuming and segmented downloading
+brew "aria2"
+# Code searching, linting, rewriting
+brew "ast-grep"
+# Library for manipulating PNG images
+brew "libpng"
+# Core application library for C
+brew "glib"
+# Console Bonsai is a bonsai tree generator, written in C using ncurses
 brew "cbonsai"
+# Console Matrix
 brew "cmatrix"
+# Dependency manager for Cocoa projects
 brew "cocoapods"
+# Create and run Linux containers using lightweight virtual machines
 brew "container"
+# Sound and music computing system
+brew "csound"
+# GNU Transport Layer Security (TLS) Library
+brew "gnutls"
+# JPEG image codec that aids compression and decompression
+brew "jpeg-turbo"
+# Image format providing lossless and lossy compression for web images
+brew "webp"
+# Color management engine supporting ICC profiles
+brew "little-cms2"
+# Visually compare two PDF files
 brew "diff-pdf"
+# Like neofetch, but much faster because written mostly in C
 brew "fastfetch"
+# Easiest way to build and release mobile apps
 brew "fastlane"
+# Play, record, convert, and stream select audio and video codecs
 brew "ffmpeg"
+# GitHub command-line tool
 brew "gh"
-brew "go"
-brew "jq"
-brew "mactop"
-brew "makensis"
-brew "mas"
-brew "mise"
-brew "openjdk"
-brew "rclone"
-brew "sl"
-brew "sox"
+# OCR (Optical Character Recognition) engine
 brew "tesseract"
+# Interpreter for PostScript and PDF
+brew "ghostscript"
+# Open source programming language to build simple/reliable/efficient software
+brew "go"
+# Package compiler and linker metadata toolkit
+brew "pkgconf"
+# Tool for managing apps on iOS devices
+brew "ideviceinstaller"
+# Lightweight and flexible command-line JSON processor
+brew "jq"
+# Terminal Markdown previewer with a GUI-like experience
+brew "leaf-markdown-viewer"
+# Library to render SVG files using Cairo
+brew "librsvg"
+# Apple Silicon Monitor Top written in Go Lang
+brew "mactop"
+# Web and API based SMTP testing
+brew "mailpit"
+# System to create Windows installers
+brew "makensis"
+# Mac App Store command-line interface
+brew "mas"
+# Dependency manager that installs and runs Swift command-line tool packages
+brew "mint"
+# Polyglot runtime manager (asdf rust clone)
+brew "mise"
+# Development kit for the Java programming language
+brew "openjdk"
+# Cryptography and SSL/TLS Toolkit
+brew "openssl@3"
+# General-purpose scripting language
+brew "php"
+# Execute binaries from Python packages in isolated environments
+brew "pipx"
+# Interpreted, interactive, object-oriented programming language
+brew "python@3.11"
+# Rsync for cloud storage
+brew "rclone"
+# UNIX-like reverse engineering framework and command-line toolset
+brew "rizin"
+# Prints a steam locomotive if you type sl instead of ls
+brew "sl"
+# SOund eXchange: universal sound sample translator
+brew "sox"
+# Tool to enforce Swift style and conventions
+brew "swiftlint"
+# Terminal multiplexer
 brew "tmux"
+# Display directories as trees (with optional color/HTML output)
 brew "tree"
+# Validating, recursive, caching DNS resolver
+brew "unbound"
+# Compress/expand executable files
 brew "upx"
+# Extremely fast Python package installer and resolver, written in Rust
+brew "uv"
+# Image processing library
 brew "vips"
+# Internet file retriever
 brew "wget"
+# Generate your Xcode project from a spec file and your folder structure
+brew "xcodegen"
+# Command-line tool to install and switch between multiple versions of Xcode
 brew "xcodes"
+# General-purpose lossless data-compression library
 brew "zlib"
+# Control the hinge angle of a foldable iPhone Simulator
+brew "artemnovichkov/tap/hinge", trusted: true
+# Password manager that keeps all passwords secure behind one password
 cask "1password"
+# Command-line interface for 1Password
 cask "1password-cli"
+# Application launcher and productivity software
 cask "alfred"
+# Tools for building Android applications
 cask "android-studio"
+# Application uninstaller
 cask "appcleaner"
+# User-friendly GUI app for Homebrew
 cask "applite"
+# Integrated CAD, CAM, CAE, and PCB software
 cask "autodesk-fusion"
+# 3D model slicing software for 3D printers, maintained by Bambu Lab
 cask "bambu-studio"
+# 3D creation suite
 cask "blender"
+# Web browser focusing on privacy
 cask "brave-browser"
+# OpenAI's official ChatGPT desktop app
 cask "chatgpt"
+# Hardware benchmarking utility
 cask "cinebench"
+# Anthropic's official Claude AI desktop app
 cask "claude"
-cask "comfyui"
-cask "cursor"
+# Ghostty-based terminal with vertical tabs and notifications for AI coding agents
+cask "cmux"
+# OpenAI's coding agent that runs in your terminal
+cask "codex"
+# Node-based image, video and audio generator
+cask "comfy"
+# Server and cloud storage browser
 cask "cyberduck"
+# AI-powered translator
 cask "deepl"
+# Utilities designed to make common development tasks easier
 cask "devtoys"
+# Voice and text chat software
 cask "discord"
+# App to build and share containerised applications and microservices
 cask "docker-desktop"
+# Online diagram software
 cask "drawio"
+# Assign keys, and then decorate and label them
 cask "elgato-stream-deck"
+# Collaborative team software
 cask "figma"
+# Web browser
 cask "firefox"
-cask "fujitsu-scansnap-home"
+# Set of tools to manage resources and applications hosted on Google Cloud
 cask "gcloud-cli"
+# Tool to measure the computer system's performance
 cask "geekbench"
+# Free and open-source image editor
 cask "gimp"
+# Web browser
 cask "google-chrome"
+# Client for the Google Drive storage service
 cask "google-drive"
+# Write, edit, and chat about your code with AI
+cask "grok-build-app"
+# Open-source video transcoder
+cask "handbrake-app"
+# Homebrew's official GUI
+cask "homebrew-app"
+# Terminal emulator as alternative to Apple's Terminal app
+cask "iterm2"
+# Enables an integrated web browser in iTerm2
+cask "itermbrowserplugin"
+# Blocks all Keyboard and TouchBar input
 cask "keyboardcleantool"
+# Discover, download, and run local LLMs
 cask "lm-studio"
+# Sandbox construction video game
 cask "minecraft"
+# Tool to control external monitor brightness & volume
 cask "monitorcontrol"
+# Visual tool to design, develop and administer MySQL servers
 cask "mysqlworkbench"
-cask "ngrok"
+# Open-source software for live streaming and screen recording
 cask "obs"
+# Knowledge base that works on top of a local folder of plain text Markdown files
+cask "obsidian"
+# Verify system files structure, run miscellaneous maintenance and more
 cask "onyx"
+# Desktop virtualization software
 cask "parallels"
+# Collaboration platform for API development
 cask "postman"
+# PSP emulator
 cask "ppsspp-emulator"
+# Quick Look generator for Markdown files
+cask "qlmarkdown"
+# Imaging utility to install operating systems to a microSD card
 cask "raspberry-pi-imager"
+# ScanSnap Scanner software
+cask "scansnap-home"
+# Tool to reverse the direction of scrolling
 cask "scroll-reverser"
+# Monitors the computer system and optimises its performance
 cask "sensei"
+# Tool that provides consistent, highly configurable symbols for apps
 cask "sf-symbols"
+# Virtual reality content platform
 cask "sidequest"
+# Streams windows to an iPhone or iPad with touch, Pencil and keyboard control
+cask "saffsanity/sill/sill", trusted: true
+# Application to control your PlayStation 4 or PlayStation 5
 cask "sony-ps-remote-play"
+# Video game digital distribution service
 cask "steam"
+# Online remote concert service
 cask "syncroom"
-cask "temurin"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
+# AI image upscaler
 cask "topaz-gigapixel"
+# AI image enhancer
 cask "topaz-photo"
+# Video upscaler and quality enhancer
 cask "topaz-video"
+# Web browser focusing on security
 cask "tor-browser"
+# Open-source BitTorrent client
 cask "transmission"
+# Management tool for Unity
 cask "unity-hub"
+# AI image upscaler
+cask "upscayl"
+# Virtual machines UI using QEMU
 cask "utm"
+# Virtualization tool
 cask "virtualbuddy"
+# Open-source code editor
 cask "visual-studio-code"
+# Multimedia player
 cask "vlc"
+# Rust-based terminal
 cask "warp"
+# Install and switch between multiple versions of Xcode
 cask "xcodes-app"
+# Multiplayer code editor
+cask "zed"
+# Video communication and virtual meeting platform
 cask "zoom"
 mas "1Password for Safari", id: 1569813296
 mas "Amazing AI", id: 1660147028
 mas "Apple Configurator", id: 1037126344
 mas "Blackmagic Disk Speed Test", id: 425264550
+mas "Blackmagic RAW Speed Test", id: 1466185689
 mas "CotEditor", id: 1024640650
 mas "DaVinci Resolve", id: 571213070
 mas "Developer", id: 640199958
 mas "Goodnotes", id: 1444383602
 mas "iMovie", id: 408981434
 mas "Keynote", id: 409183694
+mas "Keynote", id: 361285480
 mas "Kindle", id: 302584613
 mas "LanScan", id: 472226235
 mas "LINE", id: 539883307
 mas "Logic Pro", id: 634148309
 mas "Numbers", id: 409203825
 mas "Pages", id: 409201541
+mas "Pages", id: 361309726
 mas "Pictura", id: 6451364124
 mas "RunCat", id: 1429033973
 mas "Slack", id: 803453959

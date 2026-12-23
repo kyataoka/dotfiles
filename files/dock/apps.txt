@@ -2,7 +2,6 @@
 /System/Applications/Mission Control.app
 /System/Applications/iPhone Mirroring.app
 /Applications/Claude.app
-/Applications/ChatGPT.app
 /Applications/DeepL.app
 /System/Applications/Home.app
 /Applications/Google Chrome.app
@@ -20,16 +19,12 @@
 /System/Applications/Music.app
 /System/Applications/App Store.app
 /System/Applications/Utilities/Terminal.app
+/System/Applications/Siri AI.app
 /System/Applications/System Settings.app
-/Applications/Visual Studio Code.app
-/Applications/Xcode.app
-/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app
-/Applications/Xcode.app/Contents/Applications/FileMerge.app
+/System/Applications/Utilities/Screen Sharing.app
+/Applications/Windows App.app
 /Applications/Parallels Desktop.app
 /Applications/RemotePlay.app
-/Applications/Minecraft.app
 /Applications/1Password.app
-/System/Applications/Utilities/Screen Sharing.app
-/Applications/AppCleaner.app
-/Applications/Windows App.app
 /Applications/BambuStudio.app
+/Applications/cmux.app
