@@ -20,6 +20,7 @@ zsh tests/confirm_test.zsh      # 確認の質問（confirm）の動作テスト
 zsh tests/brew_skip_test.zsh    # 選択結果を brew bundle に渡す関数の動作テスト（変数とパイプだけ。どこにも書き込まない）
 zsh tests/read_config_test.zsh  # read_config の動作テスト（config.ini.example を読むだけ。どこにも書き込まない）
 zsh tests/hostname_test.zsh     # ホスト名の初期値と検証の動作テスト（文字列だけ。どこにも書き込まない）
+zsh tests/sections_test.zsh     # 設定のまとまりを独立に実行する関数の動作テスト（表示するだけ。どこにも書き込まない）
 python3 tests/config_scenarios.py  # config.sh の複製を一時フォルダで動かすシナリオテスト（数分。下の注意を参照）
 python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダをホームにして動かすシナリオテスト（下の注意を参照）
 ```
@@ -51,7 +52,7 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 - 各ステップは source ではなく**別プロセス**として実行される。ステップを追加するときは実行権限と `scripts` 配列への追記が必要。
 - `init.sh` の Prezto の導入は、`~/.zprofile`・`~/.zshrc`・`~/.zpreztorc` などを Prezto の取得物（`~/.zprezto/runcoms/`）へのリンクにする。そのうち `~/.zshrc` と `~/.zpreztorc` は、あとで `link.sh` がこのリポジトリのファイルへのリンクに張り替える。`~/.zprofile` などは Prezto へのリンクのままなので、追記すると Prezto の取得物を書き換えることになる。スクリプトからは追記しない。Prezto の `zprofile` は `/opt/homebrew` の `bin` と `sbin` を PATH の先頭に入れるので、以前追記していた `brew shellenv` の行は何も出力していなかった（PATH の先頭が既にそうなっていると、`brew shellenv` は何も出さない）。
 - シェルの状態はステップ間で引き継がれない。`brew`・`mise` への PATH は、`brew.sh` 以降の各スクリプトが冒頭の `source ~/.zshrc || true` で得ており、その実体は `link.sh` が張った `files/zsh/zshrc`。`link.sh` より前に動く `config.sh` は、`common.sh` の `BREW_BIN`（絶対パス）で `brew` を呼ぶ。
-- `set -e` があるのは `scripts/*.sh` と `update_brewfile.sh`。`install.sh`（`run_script` が失敗時に停止させる）と `uninstall.sh` には無い。
+- `set -e` があるのは `scripts/*.sh` と `update_brewfile.sh`。`install.sh`（`run_script` が失敗時に停止させる）と `uninstall.sh` には無い。`system_config.sh` だけは、設定を `configure_*` という関数（まとまり）に分け、`run_section` で 1 つずつサブシェルの中で実行する。失敗したまとまりは失敗したコマンドで止まるが、後ろのまとまりは実行され、最後に失敗したまとまりの名前を表示して続行するかを尋ねる。まとまりの最後のコマンドが失敗で終わると失敗に数えられるので、`configure_*` の最後は成功で終わる書き方にする。
 - **パスワード省略** — `install.sh` は希望されたら、sudo のパスワードを不要にする規則を `/etc/sudoers.d/dotfiles_nopasswd` に置く。Homebrew は管理者権限が要る処理の前に sudo の認証の記録を自分で消すので（`brew` 同梱の `utils/sudo.sh` の `--reset-timestamp`。Homebrew 7.0.19 のソースを読んだ結果で、実行して確かめてはいない）、keep-alive は brew には効かない。
   - 規則には 24 時間の期限（`NOTAFTER`）を書く。下書きを一時ファイルに作って `visudo -c` で検査してから置く（壊れたファイルを `/etc/sudoers.d` に置くと sudo 自体が動かなくなる）。期限後に規則が無効になることは実機で確かめていない。
   - 後始末（`cleanup`）は EXIT・INT・TERM の trap で呼ぶ。zsh は Ctrl-C や `kill` で終わるとき EXIT trap を実行しないので、INT と TERM を `exit` に変えている。ウインドウを閉じた場合（HUP）は zsh が EXIT trap を実行するので trap は足していない。trap はファイルを置く行より前に仕掛け、`cleanup` の中では信号を無視する（途中の Ctrl-C で削除が止まらないように）。
@@ -65,6 +66,7 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 - `messages.sh` — プロンプトや案内文は連想配列 `_MSG` 経由。`AppleLanguages` の先頭が `ja` なら日本語、それ以外は英語。文言を足すときは `_load_ja` と `_load_en` の両方に同じキーを追加する。
 - `checkbox.sh` — 外部ツール不要のチェックボックス TUI。`checkbox_select` の結果は `CHECKBOX_RESULT` 配列に入る。先に `messages.sh` を source しておく必要がある。`config.sh` は選択画面の間、Ctrl-C でカーソルを戻して終了する trap を仕掛ける（終了しない trap だと選択が続き、終わった直後に親の `install.sh` が止まる）。
 - `brew_skip.sh` — `brew_skip_lines` は選択画面の配列（`brew_items` と `selected_brew` など）から、外された項目を 3 行で出力する。`brew_skip_export` はその 3 行を標準入力から読み、`HOMEBREW_BUNDLE_*_SKIP` を export する。配列の差 `${a:|b}` は引用符の中に書くと効かず、全項目が「外された」扱いになる（導入時に実際に起きた）。
+- `sections.sh` — `run_section <名前> <関数>` は関数をサブシェルの中で `set -e` 付きで実行し、失敗したら名前を `FAILED_SECTIONS` に入れる。`report_failed_sections` は失敗があれば名前を表示して 1 を返す。サブシェルを `( … ) || …` の形で受けると、サブシェルの中でも失敗が無視されて最後まで実行されてしまうので、`run_section` の中だけ `set -e` を外して終了コードを別の文で調べている。
 - `hostname.sh` — `hostname_default <コンピュータ名>` はホスト名の初期値を作る（小文字にし、空白をハイフンに変え、英数字とハイフン以外を捨てる）。`is_local_hostname` は英数字とハイフンだけの 1 語か、`is_hostname` はそれをピリオドでつないだ形かを確かめる。`scutil --set LocalHostName` はこの形以外を受け付けないはずで（実行して確かめてはいない）、通すと `system_config.sh` が途中で止まるので、`config.sh` が保存前に聞き直す。
 - `confirm.sh` — `confirm <質問>` は 1 行読み、`y`・`yes`（全角の `ｙ` も可）なら 0、`n`・`no` なら 1 を返す。それ以外は案内を出して聞き直し、入力が尽きたら 1 を返す。先に `messages.sh` を source しておく必要がある。
 
@@ -88,6 +90,8 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 
 `tests/hostname_test.zsh` は `scripts/lib/hostname.sh` の 3 つの関数を、日本語・全角・記号を含む名前で確かめる。
 
+`tests/sections_test.zsh` は `scripts/lib/sections.sh` を、表示するだけの代役のまとまりで確かめる（失敗したまとまりがその場で止まること、次のまとまりが実行されること、失敗の報告）。
+
 `tests/link_scenarios.py` は、`scripts/` と `files/` を一時フォルダに複製し、複製の `link.sh` を `HOME` を別の一時フォルダに向けて動かす。何も無いホーム、通常のファイルとリンクが既にあるホーム、2 回目の実行で、リンクの向き先と退避の内容を確かめる。リンクの一覧は複製の `link.sh` から読むので、`link` の行の書き方を変えたらこのテストも合わせて直す。
 
 `tests/run_all.zsh` は、このフォルダの `.zsh` と `.py` のテストを順に全部実行し、1 本 1 行で結果を出す。
@@ -96,9 +100,9 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 
 `tests/check.zsh` は、上の「ファイルをまたぐ結合」と「セットアップフロー」の決まりのうち、ファイルを読むだけで確かめられるものを照合する。git・brew・mise・ネットワークは使わない。以下は `tests/check.zsh` について。
 
-- **確かめる内容** — 構文（`zsh -n`）、`install.sh` の `scripts` 配列と `scripts/*.sh` の対応（存在・実行権限・`set -e`・配列に入っていないスクリプトが無いこと）、ルート直下の 3 スクリプトの実行権限、`link.sh` のリンク元の存在、リンク先と `uninstall.sh` の削除対象の対応、サブフォルダへのリンクより前に `mkdir -p` があること、`config.sh` が `init.sh` より後にあること、Brewfile の `mas` の行の形と項目の重複、`config.sh` が `brew bundle list` を使い、どのスクリプトも `brew`・`cask` の行を正規表現で解析していないこと、`mise.sh` が手順にあるなら Brewfile に `brew "mise"` があること、mise の設定の形、`npm:` で始まるツールがあるなら `node` もあること、`messages.sh` の日英のキーと `%s`・`%d` の数、使われているのに未定義のキーと定義されているのに未使用のキー、`apps.txt` の行の形と重複、`config.ini` のキー（読む側・雛形・`config.sh` の書き出し）、`.gitignore` に `config.ini` と選択結果の受け渡しファイル（名前は `common.sh` の `BREW_SKIP_FILE` から読む）があること、vim の toml の配置、`link.sh` が `ln` を直接呼ばず `link` 関数を使うこと、スクリプトが `~/.zprofile` などに追記しないこと、`config.ini` のキーが雛形の同じセクションにあり `config.sh` が書き出すこと、`system_config.sh` が `[options]` を読み、共有とスリープの設定が条件の中にあること、`init.sh` が Xcode のツールを待ってから `git` を使うこと、`uninstall.sh` が何かを消す前に確認し、App Store アプリを Homebrew より先に消すこと、ホームフォルダの絶対パスを直書きしていないこと、確認の質問が `confirm` を使い `read -q` を使っていないこと、`install.sh` の後始末の trap（EXIT・INT・TERM）が sudoers ファイルを置く行より前にあること、`mise.sh` が `command -v mise` を `mise install` より前に持つこと、この `CLAUDE.md` の手順一覧とリンク先の記載。
+- **確かめる内容** — 構文（`zsh -n`）、`install.sh` の `scripts` 配列と `scripts/*.sh` の対応（存在・実行権限・`set -e`・配列に入っていないスクリプトが無いこと）、ルート直下の 3 スクリプトの実行権限、`link.sh` のリンク元の存在、リンク先と `uninstall.sh` の削除対象の対応、サブフォルダへのリンクより前に `mkdir -p` があること、`config.sh` が `init.sh` より後にあること、Brewfile の `mas` の行の形と項目の重複、`config.sh` が `brew bundle list` を使い、どのスクリプトも `brew`・`cask` の行を正規表現で解析していないこと、`mise.sh` が手順にあるなら Brewfile に `brew "mise"` があること、mise の設定の形、`npm:` で始まるツールがあるなら `node` もあること、`messages.sh` の日英のキーと `%s`・`%d` の数、使われているのに未定義のキーと定義されているのに未使用のキー、`apps.txt` の行の形と重複、`config.ini` のキー（読む側・雛形・`config.sh` の書き出し）、`.gitignore` に `config.ini` と選択結果の受け渡しファイル（名前は `common.sh` の `BREW_SKIP_FILE` から読む）があること、vim の toml の配置、`link.sh` が `ln` を直接呼ばず `link` 関数を使うこと、スクリプトが `~/.zprofile` などに追記しないこと、`config.ini` のキーが雛形の同じセクションにあり `config.sh` が書き出すこと、`system_config.sh` が `[options]` を読み、共有とスリープの設定が条件の中にあること、`system_config.sh` の設定がすべて `configure_*` の中にあり、定義したまとまりがすべて `run_section` で実行されること、`init.sh` が Xcode のツールを待ってから `git` を使うこと、`uninstall.sh` が何かを消す前に確認し、App Store アプリを Homebrew より先に消すこと、ホームフォルダの絶対パスを直書きしていないこと、確認の質問が `confirm` を使い `read -q` を使っていないこと、`install.sh` の後始末の trap（EXIT・INT・TERM）が sudoers ファイルを置く行より前にあること、`mise.sh` が `command -v mise` を `mise install` より前に持つこと、この `CLAUDE.md` の手順一覧とリンク先の記載。
 - **確かめない内容** — Brewfile や `apps.txt` の中身が実際の Mac と合っているか、`system_config.sh` と `uninstall.sh` が実際に何をするか。
-- **解析の前提** — いまの書き方（`link "$ROOT_DIR"/files/… ~/…` の 1 行、`rm -rf` の継続行、`_MSG[キー]=` の 1 行代入、`read_config "name" "キー"`、`confirm "…"` の呼び出し、行頭からの `trap … EXIT`・`INT`・`TERM`、`sudo install … "$SUDOERS_TMP"`、`common.sh` の `BREW_SKIP_FILE="$ROOT_DIR/…"`、この `CLAUDE.md` の番号付きの手順一覧）を前提に読み取る。書き方を変えると「読み取れる」のチェックが FAIL になるので、チェック側も合わせて直す。
+- **解析の前提** — いまの書き方（`link "$ROOT_DIR"/files/… ~/…` の 1 行、`rm -rf` の継続行、`_MSG[キー]=` の 1 行代入、`read_config "name" "キー"`、`confirm "…"` の呼び出し、行頭からの `trap … EXIT`・`INT`・`TERM`、`sudo install … "$SUDOERS_TMP"`、`common.sh` の `BREW_SKIP_FILE="$ROOT_DIR/…"`、`system_config.sh` の行頭からの `configure_名前() {` と `run_section "名前" configure_名前`（共有とスリープのコマンドは、まとまりの中の `if` の中なので字下げが 4 文字以上）、この `CLAUDE.md` の番号付きの手順一覧）を前提に読み取る。書き方を変えると「読み取れる」のチェックが FAIL になるので、チェック側も合わせて直す。
 - **引数** — リポジトリのルートを渡せる（省略時はスクリプト自身の位置から求める）。`git archive` で書き出したコミット済みの内容を確かめるときに使う。
 - **チェックを足すとき** — ファイルをまたぐ決まりを新しく作ったら、ここにもチェックを足す。足したチェックは、複製をわざと壊して FAIL になることを確かめる（導入時、行の形のチェック 3 つが正規表現の誤りを `2>/dev/null` で隠して常に通過していたのを、この方法で見つけた）。一覧を走査するチェックは、一覧が空だと何も見ずに通過するので、一覧ごとに「読み取れる」のチェックを置いている。
 
@@ -120,7 +124,7 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 - **2024-04〜05** — 設定ファイルを `files/` に集約（`bced4f1`）、`config.ini` を導入（`c33ad67`・`8b92465`）、`Makefile` を廃してセットアップ手順の呼び出しを `install.sh` の `scripts` 配列に置き換え（`89af89f`）、`set -e`（`cf01078`）、対話式の `config.sh`、sudo keep-alive・`caffeinate`・再起動確認を追加。
 - **2025-05**（`d3c9ca9`）— `asdf global` を `asdf set --home` に置換し、golang を追加。
 - **2026-02** — `CLAUDE.md`（`2f30bb4`）、パッケージ選択 UI（`0442b40`）、`lib/common.sh`（`b6ebec1`）、`bin/` → `scripts/`（`8a82892`）、`files/<ツール>/` への再編（`9b440b2`）、日英メッセージ（`263679f`）、一時 NOPASSWD（`9c89464`）、`files/dock/apps.txt`（`6564a34`）、フルディスクアクセスの自動判定（`59551f3`）。
-- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。整合性チェック `tests/check.zsh` を追加した（このリポジトリで初めてのテスト、`0919c15`）。確認の質問を `read -q` から 1 行読みの `confirm` に替え、中断時の後始末、sudoers の期限、道具が無い場合の扱いを直した（`4dba2f5`）。`init.sh` を `config.sh` の前に移し、パッケージ選択を `brew bundle list` と `HOMEBREW_BUNDLE_*_SKIP` に置き換えた（`9c9a8fb`）。`uninstall.sh` に確認を足して削除の順番を直し、共有機能とスリープ無効を `config.ini` の選択制にし、`init.sh` に Xcode のツールの待機を足した。`zshrc` の重複行（ホームの絶対パス入り）と、削除済みのファイルを指していた `dein.toml` の vim-cheatsheet を外し、`.claude/settings.local.json` の追跡をやめた（`c475e3c`・`673fbe9`）。Brewfile と Dock の一覧をその時点の Mac の内容で作り直した（`83d52ee`・`1abba19`）。`link.sh` に既存ファイルの退避を足し、ホスト名を保存前に確かめるようにし、`init.sh` から `~/.zprofile` への追記をやめた。
+- **2026-12** — 実行時ツールの導入を asdf から mise に置き換え（`a9d9760`。`scripts/asdf.sh` を削除し `scripts/mise.sh` と `files/mise/config.toml` を追加）。導入対象に Java と Rust が加わった。続けて `scripts/node.sh` を削除して pnpm・yarn を mise の設定に移し、ccstatusline を足した。整合性チェック `tests/check.zsh` を追加した（このリポジトリで初めてのテスト、`0919c15`）。確認の質問を `read -q` から 1 行読みの `confirm` に替え、中断時の後始末、sudoers の期限、道具が無い場合の扱いを直した（`4dba2f5`）。`init.sh` を `config.sh` の前に移し、パッケージ選択を `brew bundle list` と `HOMEBREW_BUNDLE_*_SKIP` に置き換えた（`9c9a8fb`）。`uninstall.sh` に確認を足して削除の順番を直し、共有機能とスリープ無効を `config.ini` の選択制にし、`init.sh` に Xcode のツールの待機を足した。`zshrc` の重複行（ホームの絶対パス入り）と、削除済みのファイルを指していた `dein.toml` の vim-cheatsheet を外し、`.claude/settings.local.json` の追跡をやめた（`c475e3c`・`673fbe9`）。Brewfile と Dock の一覧をその時点の Mac の内容で作り直した（`83d52ee`・`1abba19`）。`link.sh` に既存ファイルの退避を足し、ホスト名を保存前に確かめるようにし、`init.sh` から `~/.zprofile` への追記をやめた（`eeba8a6`）。`system_config.sh` を 12 個のまとまりに分け、1 つが失敗しても後ろが実行されるようにした。
 
 一度採用して取り下げた方式（同じ案を出し直さないための記録）:
 
@@ -138,6 +142,7 @@ python3 tests/link_scenarios.py    # link.sh の複製を、一時フォルダ�
 - `update_brewfile.sh` の `brew leaves` による絞り込み — `e64c6b6` で導入、2026-12 に削除。`brew bundle dump` は明示的に入れた formula しか出さないので、消えていたのは依存ではなく、ほかの formula からも依存されている明示的な導入分だった。
 - 共有機能（ファイル共有・画面共有・リモートログイン）の有効化とスリープの無効化を、どの Mac にも無条件で設定する方式 — 2026-12 に `config.ini` の `[options]` で選ぶ方式へ変更（共有機能を `launchctl enable` で有効にする書き方は `6dbbb56` から）。
 - 確認なしで始まる `uninstall.sh` — 2026-12 に、最初に確認を取る形へ変更。あわせて、`mas` を消したあとに `mas uninstall` を root なしで呼んでいた順番を直した。
+- `system_config.sh` の設定を 1 本の流れとして `set -e` の下で順に実行する方式 — 2026-12 に、まとまりごとに独立して実行する方式へ変更。1 つの失敗（たとえば Dock 用の道具の導入）で、それより後ろの設定が全部入らなくなるため。
 - `ln -sf` で既存のファイルを退避せずに置き換える `link.sh` — 2026-12 に、通常のファイルを `backup/` へ移してからリンクする `link` 関数へ変更。
 - `init.sh` から `~/.zprofile` への `brew shellenv` の追記 — `ccfefcc` で導入、2026-12 に削除。追記先の実体が Prezto の取得物で、その作業ツリーを書き換えていたうえ、Prezto の PATH 設定のあとでは何も出力していなかった。リポジトリに `zprofile` を持って張り替える案も試したが、同じ結果になるだけなので採らなかった。
 - コンピュータ名から作ったホスト名を確かめずに保存する方式 — 2026-12 に、英数字とハイフン以外を捨てた初期値と、保存前の検証へ変更。

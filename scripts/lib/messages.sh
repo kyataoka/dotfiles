@@ -37,6 +37,7 @@ _load_ja() {
 
   # system_config.sh
   _MSG[chrome_missing]="Google Chromeが見つからないため、既定のブラウザの変更をスキップします"
+  _MSG[sections_failed]="次の設定は途中で失敗しました（ほかの設定は実行済みです）: %s"
 
   # config.sh
   _MSG[config_exists]="設定ファイルが既に存在します。上書きしますか？ (y/n) "
@@ -107,6 +108,7 @@ _load_en() {
 
   # system_config.sh
   _MSG[chrome_missing]="Google Chrome was not found; skipping the default browser change"
+  _MSG[sections_failed]="These groups of settings failed part-way (the other groups were applied): %s"
 
   # config.sh
   _MSG[config_exists]="Configuration file already exists. Do you want to overwrite it? (y/n) "
