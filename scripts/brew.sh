@@ -6,7 +6,7 @@ source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
 source "$ROOT_DIR/scripts/lib/brew_skip.sh"
 
-source ~/.zshrc || true
+use_homebrew
 
 brew update
 

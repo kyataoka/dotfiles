@@ -80,6 +80,10 @@ fi
 
 # パッケージ選択
 echo ""
+# App Store apps cannot be installed without being signed in, and that cannot be checked from a script
+if grep -q '^mas ' "$BREWFILE"; then
+  echo "${_MSG[mas_signin_notice]}"
+fi
 if [ ! -x "$BREW_BIN" ]; then
   # init.sh installs Homebrew before this script runs; without it the packages cannot be listed
   rm -f "$BREW_SKIP_FILE"

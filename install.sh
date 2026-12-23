@@ -2,9 +2,10 @@
 ROOT_DIR=$(cd "$(dirname "$0")" && pwd)
 source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
+source "$ROOT_DIR/scripts/lib/permissions.sh"
 
 # Check Terminal Full Disk Access permission
-if ! plutil -lint /Library/Preferences/com.apple.TimeMachine.plist &>/dev/null; then
+if ! has_full_disk_access; then
   open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
   echo "${_MSG[terminal_fda_guide]}"
   exit 1

@@ -5,7 +5,7 @@ source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
 
-source ~/.zshrc || true
+use_homebrew
 
 # mise is missing when it was left out of the package selection or failed to install
 if ! command -v mise &> /dev/null; then

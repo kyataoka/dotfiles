@@ -3,6 +3,7 @@ set -e
 
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
+source "$ROOT_DIR/scripts/lib/backup_link.sh"
 
 # Install Xcode command line tools
 xcode-select --install || true
@@ -28,11 +29,11 @@ fi
 # Install Prezto
 if [ ! -d "${ZDOTDIR:-$HOME}/.zprezto" ]; then
   git clone --recursive https://github.com/sorin-ionescu/prezto.git "${ZDOTDIR:-$HOME}/.zprezto"
-  setopt EXTENDED_GLOB
-  for rcfile in "${ZDOTDIR:-$HOME}"/.zprezto/runcoms/^README.md(.N); do
-    ln -s "$rcfile" "${ZDOTDIR:-$HOME}/.${rcfile:t}"
-  done
 fi
+# Link Prezto's runcoms (.zshrc, .zprofile, ...) into the home folder. A plain `ln -s` stops when
+# such a file is already there (another app may have created ~/.zprofile), and a second run would
+# then skip the rest; this backs the file up, and completes the links on every run.
+link_prezto_runcoms
 
 # Install Homebrew
 if ! command -v brew &> /dev/null; then

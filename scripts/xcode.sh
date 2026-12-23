@@ -6,7 +6,7 @@ source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
 source "$ROOT_DIR/scripts/lib/xcode.sh"
 
-source ~/.zshrc || true
+use_homebrew
 
 # Install Xcode with xcodes when it was asked for in config.sh ([options] xcode = on)
 install_xcode

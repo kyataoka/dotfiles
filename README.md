@@ -14,6 +14,7 @@ $ ./install.sh
 
 - 新しい Mac で `git` を初めて使うと、Xcode Command Line Tools のインストールを求められます。済ませてから clone してください。
 - ホームに既にある `.zshrc` や `.gitconfig` などは、リポジトリのファイルへのリンクに置き換わります。元のファイルは `backup/` に退避されます。
+- App Store アプリも入れる場合は、先に App Store にサインインしておきます。サインインしていないと、App Store アプリの導入だけが失敗します。
 - Terminal にフルディスクアクセスが要ります。無い場合は `install.sh` が設定画面を開いて終了するので、追加して Terminal を再起動してから、もう一度実行してください。
 - Documents と Desktop の iCloud 同期は、手動で有効にしておきます（下の「自動化できなかったもの」）。
 

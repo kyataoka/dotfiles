@@ -6,7 +6,7 @@ source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
 source "$ROOT_DIR/scripts/lib/sections.sh"
 
-source ~/.zshrc || true
+use_homebrew
 
 ###############################################################################
 # Change default browser

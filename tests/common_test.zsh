@@ -53,8 +53,9 @@ else
   if [[ -x "$BREW_BIN" ]]; then
     expect "Homebrew があれば、その bin が PATH の先頭に入る" "${BREW_BIN:h}" \
       "$(PATH=/usr/bin:/bin; use_homebrew; print -r -- "${path[1]}")"
-    expect "対話用の設定（別名や noclobber）は持ち込まない" "aliases=0 noclobber=off" \
-      "$(PATH=/usr/bin:/bin; use_homebrew; print -r -- "aliases=${#aliases} noclobber=${options[noclobber]}")"
+    # zsh itself starts with a couple of aliases, so the count is compared with the one before the call
+    expect "対話用の設定（別名や noclobber）は持ち込まない" "added aliases=0 noclobber=off" \
+      "$(PATH=/usr/bin:/bin; integer before=${#aliases}; use_homebrew; print -r -- "added aliases=$(( ${#aliases} - before )) noclobber=${options[noclobber]}")"
   else
     ok "Homebrew があれば、その bin が PATH の先頭に入る（この Mac に Homebrew が無いので確認していない）"
   fi

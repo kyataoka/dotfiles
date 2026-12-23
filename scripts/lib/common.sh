@@ -11,6 +11,15 @@ BREW_SKIP_FILE="$ROOT_DIR/.brew_skip"
 # link.sh が zshrc を張る前（PATH が通る前）に動く config.sh からも呼べるよう、絶対パスで持つ
 BREW_BIN="/opt/homebrew/bin/brew"
 
+# Homebrew のコマンド（brew と、brew で入れた mise・xcodes など）を PATH に入れる
+# 手順のスクリプトは ~/.zshrc を読まない。~/.zshrc は対話用の設定で、読むと数百の別名（rm -i など）や
+# noclobber などのオプションがスクリプトに付き、何かが追記されるたびに中身が変わるため
+use_homebrew() {
+  if [[ -x "$BREW_BIN" ]]; then
+    eval "$("$BREW_BIN" shellenv)"
+  fi
+}
+
 # config.ini から値を読み取る
 # 使用例: read_config "name" "computer_name"
 # キーは完全一致で、指定したセクションの中だけを探す。見つからなければ何も出力しない
