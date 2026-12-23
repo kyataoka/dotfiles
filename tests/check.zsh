@@ -38,6 +38,11 @@ unexpected_lines() {
   print -r -- "$out" | grep -vE '^[0-9]+:$' | cut -c1-70
 }
 
+# first_line <regex> <file>: the number of the first non-comment line that matches, or nothing.
+first_line() {
+  grep -nE -- "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1
+}
+
 readonly install_sh="$ROOT/install.sh"
 readonly common_sh="$ROOT/scripts/lib/common.sh"
 readonly uninstall_sh="$ROOT/uninstall.sh"
@@ -99,6 +104,15 @@ expect_none "ルート直下の 3 スクリプトに実行権限がある" ${(f)
     [[ -x "$ROOT/$f" ]] || print -r -- "$f"
   done
 )"}
+# xcode-select --install only opens a dialog and returns; git does not work until the tools are in place.
+readonly init_sh="$ROOT/scripts/init.sh"
+readonly clt_wait_line="$(first_line 'until xcode-select -p' "$init_sh")"
+readonly git_line="$(first_line '(^|[[:space:]])git clone' "$init_sh")"
+if [[ -n "$clt_wait_line" && -n "$git_line" && "$clt_wait_line" -lt "$git_line" ]]; then
+  ok "init.sh が Xcode のツールの導入完了を待ってから git を使う"
+else
+  ng "init.sh が Xcode のツールの導入完了を待ってから git を使う" "行番号 — 待つ行: ${clt_wait_line:-無し} / git clone: ${git_line:-無し}"
+fi
 # config.sh lists the packages with Homebrew, which init.sh installs.
 if (( ${steps[(Ie)init.sh]} && ${steps[(Ie)init.sh]} < ${steps[(Ie)config.sh]} )); then
   ok "config.sh が init.sh（Homebrew の導入）より後にある"
@@ -198,8 +212,7 @@ message_table() {
 readonly -a ja_table=(${(f)"$(message_table _load_ja)"}) en_table=(${(f)"$(message_table _load_en)"})
 readonly -a ja_keys=(${ja_table%% *}) en_keys=(${en_table%% *})
 # messages.sh itself is left out: its definitions would otherwise count as uses.
-readonly -a lib_files=("$ROOT"/scripts/lib/*.sh)
-readonly -a message_users=("$install_sh" "$ROOT"/scripts/*.sh ${lib_files:#${(b)messages_sh}})
+readonly -a message_users=(${script_files:#${(b)messages_sh}})
 readonly -a used_keys=(${(f)"$(
   grep -ohE '_MSG\[[a-z_]+\]' $message_users 2>/dev/null | grep -oE '\[[a-z_]+\]' | tr -d '[]' | LC_ALL=C sort -u
 )"})
@@ -219,24 +232,33 @@ expect_none "各行が .app で終わる絶対パス" ${(f)"$(unexpected_lines '
 expect_none "同じアプリが重複していない" ${(f)"$(grep -v '^$' "$dock_apps" 2>/dev/null | sort | uniq -d)"}
 
 section "マシン固有の設定（config.ini）"
-readonly -a config_keys=(${(f)"$(
-  grep -ohE 'read_config "name" "[a-z_]+"' "$ROOT"/scripts/*.sh 2>/dev/null | grep -oE '"[a-z_]+"$' | tr -d '"' | LC_ALL=C sort -u
+# "<section> <key>" for every value a script reads, and for every value the template holds.
+readonly -a config_reads=(${(f)"$(
+  grep -ohE 'read_config "[a-z_]+" "[a-z_]+"' "$ROOT"/scripts/*.sh 2>/dev/null |
+    sed -E 's/read_config "([a-z_]+)" "([a-z_]+)"/\1 \2/' | LC_ALL=C sort -u
 )"})
-expect_some "スクリプトが読む config.ini のキーを読み取れる" ${#config_keys}
-if grep -qx '\[name\]' "$config_example" 2>/dev/null; then
-  ok "config.ini.example に [name] セクションがある"
-else
-  ng "config.ini.example に [name] セクションがある"
-fi
-expect_none "読まれるキーがすべて config.ini.example にある" ${(f)"$(
-  for k in $config_keys; do
-    grep -q "^$k = " "$config_example" 2>/dev/null || print -r -- "$k"
+readonly -a config_example_keys=(${(f)"$(
+  awk -F ' = ' '/^\[/{ section = substr($0, 2, length($0) - 2); next } NF == 2 { print section, $1 }' "$config_example" 2>/dev/null | LC_ALL=C sort -u
+)"})
+expect_some "スクリプトが読む config.ini のキーを読み取れる" ${#config_reads}
+expect_some "config.ini.example のキーを読み取れる" ${#config_example_keys}
+expect_none "読まれるキーがすべて config.ini.example の同じセクションにある" ${config_reads:|config_example_keys}
+expect_none "読まれるセクションとキーをすべて config.sh が書き出す" ${(f)"$(
+  for read in $config_reads; do
+    grep -qF "echo \"[${read%% *}]\"" "$config_sh" 2>/dev/null || print -r -- "[${read%% *}]"
+    grep -qF "echo \"${read##* } = " "$config_sh" 2>/dev/null || print -r -- "${read##* }"
+  done | LC_ALL=C sort -u
+)"}
+# Sharing services and the sleep settings change how exposed and how awake a Mac is, so they are
+# applied only when asked for in config.sh, never unconditionally.
+readonly system_config_sh="$ROOT/scripts/system_config.sh"
+expect_none "system_config.sh が共有とスリープの希望（options）を読む" ${(f)"$(
+  for key in sharing never_sleep; do
+    (( ${config_reads[(Ie)options $key]} )) || print -r -- "options.$key"
   done
 )"}
-expect_none "読まれるキーをすべて config.sh が書き出す" ${(f)"$(
-  for k in $config_keys; do
-    grep -qF "echo \"$k = " "$config_sh" 2>/dev/null || print -r -- "$k"
-  done
+expect_none "共有とスリープの設定が条件の中にある（行頭に置かれていない）" ${(f)"$(
+  grep -nE '^(sudo )?(launchctl|pmset) ' "$system_config_sh" 2>/dev/null | cut -c1-60
 )"}
 # The file that carries the package selection from config.sh to brew.sh.
 readonly skip_file="$(sed -nE 's#^BREW_SKIP_FILE="\$ROOT_DIR/([^"]+)"$#\1#p' "$common_sh" 2>/dev/null)"
@@ -260,10 +282,6 @@ expect_none "vimrc と dein の toml が同じフォルダにある" ${(f)"$(
 )"}
 
 section "対話と中断"
-# first_line <regex> <file>: the number of the first non-comment line that matches, or nothing.
-first_line() {
-  grep -nE -- "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1
-}
 # `read -q` takes one key and leaves the Enter that follows for the next question;
 # confirm (scripts/lib/confirm.sh) reads the whole line.
 readonly -i confirm_calls=$(grep -hE '(^|[^[:alnum:]_])confirm "' $script_files 2>/dev/null | grep -cvE '^[[:space:]]*#')
@@ -288,6 +306,22 @@ expect_none "後始末の trap（EXIT・INT・TERM）が sudoers ファイルを
     [[ -n "$armed" && -n "$sudoers_line" && "$armed" -lt "$sudoers_line" ]] || print -r -- "$sig"
   done
 )"}
+# uninstall.sh deletes packages and dotfiles and has no way back.
+readonly uninstall_confirm_line="$(first_line '(^|[^[:alnum:]_])confirm "' "$uninstall_sh")"
+readonly uninstall_delete_line="$(first_line '(brew uninstall|mas uninstall|npm -g rm|rm -rf|uninstall\.sh|brew bundle dump)' "$uninstall_sh")"
+if [[ -n "$uninstall_confirm_line" && -n "$uninstall_delete_line" && "$uninstall_confirm_line" -lt "$uninstall_delete_line" ]]; then
+  ok "uninstall.sh が何かを消す前に confirm で確認する"
+else
+  ng "uninstall.sh が何かを消す前に confirm で確認する" "行番号 — confirm: ${uninstall_confirm_line:-無し} / 最初の削除: ${uninstall_delete_line:-無し}"
+fi
+# mas is a Homebrew formula: once Homebrew is emptied, the App Store apps can no longer be removed.
+readonly mas_uninstall_line="$(first_line 'mas uninstall' "$uninstall_sh")"
+readonly brew_uninstall_line="$(first_line 'brew uninstall' "$uninstall_sh")"
+if [[ -n "$mas_uninstall_line" && -n "$brew_uninstall_line" && "$mas_uninstall_line" -lt "$brew_uninstall_line" ]]; then
+  ok "uninstall.sh が App Store アプリを Homebrew より先に消す"
+else
+  ng "uninstall.sh が App Store アプリを Homebrew より先に消す" "行番号 — mas uninstall: ${mas_uninstall_line:-無し} / brew uninstall: ${brew_uninstall_line:-無し}"
+fi
 # mise is missing when it was left out of the package selection or failed to install.
 readonly mise_sh="$ROOT/scripts/mise.sh"
 readonly mise_guard_line="$(first_line 'command -v mise' "$mise_sh")"
@@ -299,6 +333,13 @@ elif [[ -n "$mise_guard_line" && -n "$mise_install_line" && "$mise_guard_line" -
 else
   ng "mise.sh が mise の有無を確かめてから mise install を呼ぶ" "行番号 — command -v mise: ${mise_guard_line:-無し} / mise install: ${mise_install_line:-無し}"
 fi
+
+section "公開するファイル"
+# The repository is public and its files are used on other Macs: a home folder is written as $HOME or ~.
+expect_none "ホームフォルダの絶対パスを直書きしていない" ${(f)"$(
+  grep -rnE '/Users/[A-Za-z0-9._-]+' "$ROOT/files" "$ROOT/scripts" "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh" 2>/dev/null |
+    cut -d: -f1,2 | sed "s#^$ROOT/##"
+)"}
 
 section "説明（CLAUDE.md）"
 readonly -a documented_steps=(${(f)"$(
