@@ -99,6 +99,15 @@ configure_sharing() {
 }
 
 ###############################################################################
+# AirDrop settings
+###############################################################################
+
+configure_airdrop() {
+  # Allow everyone to send to this Mac with AirDrop (the default is contacts only)
+  defaults write com.apple.sharingd DiscoverableMode -string "Everyone"
+}
+
+###############################################################################
 # Keyboard settings
 ###############################################################################
 
@@ -405,6 +414,7 @@ run_section "Sound" configure_sound
 run_section "Appearance" configure_appearance
 run_section "Computer name" configure_names
 run_section "Sharing" configure_sharing
+run_section "AirDrop" configure_airdrop
 run_section "Keyboard" configure_keyboard
 run_section "Japanese input" configure_japanese_input
 run_section "Trackpad" configure_trackpad
