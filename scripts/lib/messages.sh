@@ -35,6 +35,12 @@ _load_ja() {
   _MSG[mise_missing]="miseが見つからないため、ランタイムのインストールをスキップします"
   _MSG[mise_install_failed]="一部のランタイムのインストールに失敗しました"
 
+  # xcode.sh
+  _MSG[xcodes_missing]="xcodesが見つからないため、Xcodeのインストールをスキップします"
+  _MSG[xcode_already_installed]="Xcodeは既にインストールされています"
+  _MSG[xcode_signin_notice]="Xcodeをインストールします。Apple ID・パスワード・確認コードを尋ねられたら入力してください（ダウンロードには時間がかかります）"
+  _MSG[xcode_install_failed]="Xcodeのインストールまたは初期設定に失敗しました"
+
   # system_config.sh
   _MSG[chrome_missing]="Google Chromeが見つからないため、既定のブラウザの変更をスキップします"
   _MSG[sections_failed]="次の設定は途中で失敗しました（ほかの設定は実行済みです）: %s"
@@ -50,6 +56,7 @@ _load_ja() {
   _MSG[new_settings]="新しい設定:"
   _MSG[enable_sharing]="ファイル共有・画面共有・リモートログインを有効にしますか？ (y/n) "
   _MSG[disable_sleep]="スリープを無効にしますか？（常に起動したままにするMac向け） (y/n) "
+  _MSG[install_xcode]="Xcodeをインストールしますか？（最後にApple IDでのサインインが必要です） (y/n) "
   _MSG[save_config]="新しい設定を保存しますか？ (y/n) "
   _MSG[config_saved]="設定を保存しました: '%s'"
   _MSG[select_packages]="インストールするパッケージを選択しますか？ (y/n) "
@@ -106,6 +113,12 @@ _load_en() {
   _MSG[mise_missing]="mise was not found; skipping the installation of runtimes"
   _MSG[mise_install_failed]="Some runtimes failed to install"
 
+  # xcode.sh
+  _MSG[xcodes_missing]="xcodes was not found; skipping the installation of Xcode"
+  _MSG[xcode_already_installed]="Xcode is already installed"
+  _MSG[xcode_signin_notice]="Installing Xcode. Enter your Apple ID, password and verification code when asked (the download takes a while)"
+  _MSG[xcode_install_failed]="Installing or setting up Xcode failed"
+
   # system_config.sh
   _MSG[chrome_missing]="Google Chrome was not found; skipping the default browser change"
   _MSG[sections_failed]="These groups of settings failed part-way (the other groups were applied): %s"
@@ -121,6 +134,7 @@ _load_en() {
   _MSG[new_settings]="New settings:"
   _MSG[enable_sharing]="Turn on file sharing, screen sharing and remote login? (y/n) "
   _MSG[disable_sleep]="Turn off sleep? (for a Mac that stays on all the time) (y/n) "
+  _MSG[install_xcode]="Do you want to install Xcode? (It asks you to sign in with your Apple ID at the end) (y/n) "
   _MSG[save_config]="Do you want to save the new configuration? (y/n) "
   _MSG[config_saved]="New configuration saved to '%s'"
   _MSG[select_packages]="Do you want to select packages to install? (y/n) "

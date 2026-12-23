@@ -45,6 +45,8 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
   # system_config.sh applies them only for "on".
   if confirm "${_MSG[enable_sharing]}"; then sharing=on; else sharing=off; fi
   if confirm "${_MSG[disable_sleep]}"; then never_sleep=on; else never_sleep=off; fi
+  # Xcode is installed by xcode.sh at the very end, because it asks for an Apple ID
+  if confirm "${_MSG[install_xcode]}"; then xcode=on; else xcode=off; fi
 
   # Display the new settings
   echo "${_MSG[new_settings]}"
@@ -53,6 +55,7 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
   echo "local_hostname = $local_hostname"
   echo "sharing = $sharing"
   echo "never_sleep = $never_sleep"
+  echo "xcode = $xcode"
 
   if ! confirm "${_MSG[save_config]}"; then
     echo "${_MSG[exit]}"
@@ -69,6 +72,7 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
     echo "[options]"
     echo "sharing = $sharing"
     echo "never_sleep = $never_sleep"
+    echo "xcode = $xcode"
   } >| "$new_config_file"
 
   printf "${_MSG[config_saved]}\n" "$new_config_file"

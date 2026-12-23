@@ -6,3 +6,4 @@ local_hostname = MyMac
 [options]
 sharing = off
 never_sleep = off
+xcode = off

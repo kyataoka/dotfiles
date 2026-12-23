@@ -28,6 +28,3 @@ if [[ $brew_exit -ne 0 ]]; then
 fi
 
 rm -f "$BREW_SKIP_FILE"
-
-# Accept Xcode license with agreement
-sudo xcodebuild -license accept || true

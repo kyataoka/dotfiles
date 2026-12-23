@@ -86,6 +86,7 @@ scripts=(
   "brew.sh"
   "mise.sh"
   "system_config.sh"
+  "xcode.sh"
 )
 
 # Run each script in the list

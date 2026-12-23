@@ -15,7 +15,9 @@ if ! xcode-select -p &> /dev/null; then
   done
 fi
 
-# Accept Xcode license with agreement
+# When a full Xcode is already selected (a Mac that was set up before), git refuses to run
+# until its license is accepted. On a new Mac there is no Xcode yet and this does nothing;
+# xcode.sh installs it at the end.
 sudo xcodebuild -license accept || true
 
 # Install Rosetta 2 for Apple Silicon
