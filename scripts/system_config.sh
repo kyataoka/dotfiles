@@ -47,6 +47,18 @@ configure_sound() {
 }
 
 ###############################################################################
+# Appearance settings
+###############################################################################
+
+configure_appearance() {
+  # Set appearance to Dark
+  defaults write -g AppleInterfaceStyle -string "Dark"
+
+  # Set icon and widget style to Dark
+  defaults write -g AppleIconAppearanceTheme -string "RegularDark"
+}
+
+###############################################################################
 # Computer name
 ###############################################################################
 
@@ -108,6 +120,42 @@ configure_keyboard() {
 
   # Set automatic period substitution to OFF
   defaults write -g NSAutomaticPeriodSubstitutionEnabled -bool false
+
+  # Set automatic spelling correction in web views to OFF (System Settings changes it together with the one above)
+  defaults write -g WebAutomaticSpellingCorrectionEnabled -bool false
+
+  # Use F1, F2, etc. keys as standard function keys
+  defaults write -g com.apple.keyboard.fnState -bool true
+
+  # Set keyboard navigation to ON (Tab moves focus between controls)
+  defaults write -g AppleKeyboardUIMode -int 3
+
+  # Set the globe key to show Emoji & Symbols
+  defaults write com.apple.HIToolbox AppleFnUsageType -int 2
+}
+
+###############################################################################
+# Japanese input settings
+###############################################################################
+
+configure_japanese_input() {
+  # Set live conversion to OFF
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefLiveConversionKey -bool false
+
+  # Set typo correction to OFF
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefAutocorrectionKey -bool false
+
+  # Set the yen key to enter a backslash
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefCharacterForYenKey -int 1
+
+  # Set the slash key to enter a slash (not a middle dot)
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefCharacterForSlashKey -int 1
+
+  # Set numerals to half-width
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefFullWidthNumeralCharactersKey -bool false
+
+  # Set the Shift key to switch to alphanumeric mode
+  defaults write com.apple.inputmethod.Kotoeri JIMPrefShiftKeyActionKey -int 1
 }
 
 ###############################################################################
@@ -129,6 +177,26 @@ configure_trackpad() {
 configure_mouse() {
   # Set speed of mouse
   defaults write -g com.apple.mouse.scaling -float 2.5
+
+  # Set speed of scrolling
+  defaults write -g com.apple.scrollwheel.scaling -float 0.75
+
+  # Set secondary click of Magic Mouse to ON
+  defaults write com.apple.AppleMultitouchMouse MouseButtonMode -string "TwoButton"
+  defaults write com.apple.driver.AppleBluetoothMultitouch.mouse MouseButtonMode -string "TwoButton"
+}
+
+###############################################################################
+# Accessibility settings
+###############################################################################
+
+configure_accessibility() {
+  # Zoom the screen by scrolling while holding Option (524288 is the Option key)
+  # Writing to com.apple.universalaccess needs the Full Disk Access that install.sh checks for
+  defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true
+  defaults write com.apple.universalaccess closeViewScrollWheelModifiersInt -int 524288
+  defaults write com.apple.AppleMultitouchTrackpad HIDScrollZoomModifierMask -int 524288
+  defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad HIDScrollZoomModifierMask -int 524288
 }
 
 ###############################################################################
@@ -171,6 +239,9 @@ configure_finder() {
 
   # Set Finder to desktop group by kind
   defaults write com.apple.finder DesktopViewSettings -dict-add GroupBy "Kind"
+
+  # Hide recent tags in the Finder sidebar
+  defaults write com.apple.finder ShowRecentTags -bool false
 
   # Restart Finder
   killall Finder
@@ -286,6 +357,25 @@ configure_status_menu() {
 }
 
 ###############################################################################
+# Window settings
+###############################################################################
+
+configure_windows() {
+  # Set tiled windows to have no margins
+  defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false
+}
+
+###############################################################################
+# Terminal settings
+###############################################################################
+
+configure_terminal() {
+  # Set the default profile to Homebrew (one of the profiles that come with Terminal)
+  defaults write com.apple.Terminal "Default Window Settings" -string "Homebrew"
+  defaults write com.apple.Terminal "Startup Window Settings" -string "Homebrew"
+}
+
+###############################################################################
 # Other settings
 ###############################################################################
 
@@ -312,15 +402,20 @@ configure_other() {
 # at that point, and the groups after it still run.
 run_section "Default browser" configure_default_browser
 run_section "Sound" configure_sound
+run_section "Appearance" configure_appearance
 run_section "Computer name" configure_names
 run_section "Sharing" configure_sharing
 run_section "Keyboard" configure_keyboard
+run_section "Japanese input" configure_japanese_input
 run_section "Trackpad" configure_trackpad
 run_section "Mouse" configure_mouse
+run_section "Accessibility" configure_accessibility
 run_section "Finder" configure_finder
 run_section "Dock" configure_dock
 run_section "Sleep" configure_sleep
 run_section "Status menu" configure_status_menu
+run_section "Windows" configure_windows
+run_section "Terminal" configure_terminal
 run_section "Other" configure_other
 
 if ! report_failed_sections; then

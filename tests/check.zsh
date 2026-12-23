@@ -285,6 +285,13 @@ readonly -a run_groups=(${(f)"$(
 )"})
 expect_some "system_config.sh から設定のまとまりを読み取れる" ${#setting_groups}
 expect_none "定義したまとまりがすべて run_section で実行される" ${setting_groups:|run_groups} ${run_groups:|setting_groups}
+# Without a type, defaults stores the value as a string, which settings that expect a number or a boolean ignore.
+readonly -i defaults_writes=$(grep -cE '^[^#]*defaults( -currentHost)? write ' "$system_config_sh" 2>/dev/null)
+expect_some "system_config.sh から defaults write の行を読み取れる" $defaults_writes
+expect_none "defaults write の行がすべて型（-bool・-int・-float・-string・-dict-add）を持つ" ${(f)"$(
+  grep -nE '^[^#]*defaults( -currentHost)? write ' "$system_config_sh" 2>/dev/null |
+    grep -vE ' -(bool (true|false)|int -?[0-9]+|float -?[0-9.]+|string "[^"]*"|dict-add [A-Za-z]+ "[^"]*")$' | cut -c1-80
+)"}
 expect_none "設定のコマンドがまとまりの外（行頭）に無い" ${(f)"$(
   grep -nE '^(sudo|defaults|killall|dockutil|brew|defaultbrowser|mkdir|launchctl|pmset|scutil|configure_[a-z_]+)( |$)' "$system_config_sh" 2>/dev/null | cut -c1-60
 )"}
