@@ -39,6 +39,7 @@ unexpected_lines() {
 }
 
 readonly install_sh="$ROOT/install.sh"
+readonly common_sh="$ROOT/scripts/lib/common.sh"
 readonly uninstall_sh="$ROOT/uninstall.sh"
 readonly link_sh="$ROOT/scripts/link.sh"
 readonly config_sh="$ROOT/scripts/config.sh"
@@ -49,6 +50,9 @@ readonly dock_apps="$ROOT/files/dock/apps.txt"
 readonly config_example="$ROOT/config.ini.example"
 readonly gitignore="$ROOT/.gitignore"
 readonly claude_md="$ROOT/CLAUDE.md"
+readonly -a script_files=(
+  "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh" "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh
+)
 
 section "必要なファイル"
 expect_none "チェックが読むファイルがすべてある" ${(f)"$(
@@ -95,6 +99,12 @@ expect_none "ルート直下の 3 スクリプトに実行権限がある" ${(f)
     [[ -x "$ROOT/$f" ]] || print -r -- "$f"
   done
 )"}
+# config.sh lists the packages with Homebrew, which init.sh installs.
+if (( ${steps[(Ie)init.sh]} && ${steps[(Ie)init.sh]} < ${steps[(Ie)config.sh]} )); then
+  ok "config.sh が init.sh（Homebrew の導入）より後にある"
+else
+  ng "config.sh が init.sh（Homebrew の導入）より後にある" "手順: ${(j:,:)steps}"
+fi
 
 section "リンクと削除の対応（link.sh / uninstall.sh）"
 # One "<source under files/> <destination under ~/>" entry per ln line.
@@ -136,12 +146,22 @@ expect_none "サブフォルダへのリンクより前に、そのフォルダ�
 section "Brewfile"
 readonly -i brew_lines=$(grep -cE '^(brew|cask|mas) ' "$brewfile" 2>/dev/null)
 expect_some "Brewfile からパッケージを読み取れる" $brew_lines
-# config.sh classifies lines with these three patterns; anything else is silently dropped from a selection.
-expect_none "全行が config.sh の解析できる形（brew / cask / mas）" ${(f)"$(
-  unexpected_lines '^(brew "[^"]+"|cask "[^"]+"|mas "[^"]+", id: [0-9]+)$' "$brewfile"
+# Homebrew reads the brew, cask and tap lines itself (brew bundle list), whatever options they carry.
+# Only the App Store lines are read by config.sh: it needs the ID, because an app is skipped by ID.
+expect_none "mas の行が「mas \"名前\", id: 数字」の形" ${(f)"$(
+  awk '/^mas / && !/^mas "[^"]+", id: [0-9]+$/ { print NR ":" substr($0, 1, 60) }' "$brewfile" 2>/dev/null ||
+    print -r -- "awk が失敗"
 )"}
-expect_none "同じ行が重複していない" ${(f)"$(grep -v '^$' "$brewfile" 2>/dev/null | sort | uniq -d)"}
-if (( ! ${steps[(Ie)mise.sh]} )) || grep -qx 'brew "mise"' "$brewfile" 2>/dev/null; then
+readonly -i bundle_list_calls=$(grep -cE '^[^#]*bundle list' "$config_sh" 2>/dev/null)
+expect_some "config.sh が Homebrew 自身の一覧（brew bundle list）を使う" $bundle_list_calls
+expect_none "brew・cask の行をスクリプトが正規表現で解析していない" ${(f)"$(
+  for f in $script_files; do
+    grep -nE '\^(brew|cask) ' "$f" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' |
+      cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
+  done
+)"}
+expect_none "同じ項目が重複していない" ${(f)"$(grep -vE '^(#|$)' "$brewfile" 2>/dev/null | sort | uniq -d)"}
+if (( ! ${steps[(Ie)mise.sh]} )) || grep -qE '^brew "mise"' "$brewfile" 2>/dev/null; then
   ok "mise.sh が使う mise が Brewfile にある"
 else
   ng "mise.sh が使う mise が Brewfile にある" 'brew "mise" の行が無い'
@@ -218,8 +238,15 @@ expect_none "読まれるキーをすべて config.sh が書き出す" ${(f)"$(
     grep -qF "echo \"$k = " "$config_sh" 2>/dev/null || print -r -- "$k"
   done
 )"}
+# The file that carries the package selection from config.sh to brew.sh.
+readonly skip_file="$(sed -nE 's#^BREW_SKIP_FILE="\$ROOT_DIR/([^"]+)"$#\1#p' "$common_sh" 2>/dev/null)"
+if [[ -n "$skip_file" ]]; then
+  ok "common.sh から選択結果の受け渡しファイルの名前を読み取れる（$skip_file）"
+else
+  ng "common.sh から選択結果の受け渡しファイルの名前を読み取れる"
+fi
 expect_none "マシン固有のファイルが .gitignore に入っている" ${(f)"$(
-  for f in config.ini .brewfile_selected; do
+  for f in config.ini ${skip_file:-（受け渡しファイル）}; do
     grep -qxF "$f" "$gitignore" 2>/dev/null || print -r -- "$f"
   done
 )"}
@@ -237,15 +264,12 @@ section "対話と中断"
 first_line() {
   grep -nE -- "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1
 }
-readonly -a prompting_files=(
-  "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh" "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh
-)
 # `read -q` takes one key and leaves the Enter that follows for the next question;
 # confirm (scripts/lib/confirm.sh) reads the whole line.
-readonly -i confirm_calls=$(grep -hE '(^|[^[:alnum:]_])confirm "' $prompting_files 2>/dev/null | grep -cvE '^[[:space:]]*#')
+readonly -i confirm_calls=$(grep -hE '(^|[^[:alnum:]_])confirm "' $script_files 2>/dev/null | grep -cvE '^[[:space:]]*#')
 expect_some "confirm を使う確認の質問を読み取れる" $confirm_calls
 expect_none "確認の質問に read -q を直接使っていない" ${(f)"$(
-  for f in $prompting_files; do
+  for f in $script_files; do
     grep -nE '(^|[^[:alnum:]_])read[[:space:]]+-[[:alpha:]]*q' "$f" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' |
       cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
   done
