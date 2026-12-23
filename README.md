@@ -13,6 +13,7 @@ $ ./install.sh
 ## 実行の前に
 
 - 新しい Mac で `git` を初めて使うと、Xcode Command Line Tools のインストールを求められます。済ませてから clone してください。
+- ホームに既にある `.zshrc` や `.gitconfig` などは、リポジトリのファイルへのリンクに置き換わります。元のファイルは `backup/` に退避されます。
 - Terminal にフルディスクアクセスが要ります。無い場合は `install.sh` が設定画面を開いて終了するので、追加して Terminal を再起動してから、もう一度実行してください。
 - Documents と Desktop の iCloud 同期は、手動で有効にしておきます（下の「自動化できなかったもの」）。
 
@@ -40,14 +41,10 @@ $ ./uninstall.sh         # パッケージ・Homebrew・ドットファイルな
 # テスト
 
 ```
-$ zsh tests/check.zsh
-$ zsh tests/confirm_test.zsh
-$ zsh tests/brew_skip_test.zsh
-$ zsh tests/read_config_test.zsh
-$ python3 tests/config_scenarios.py
+$ zsh tests/run_all.zsh
 ```
 
-どれも Mac の設定を変えず、何もインストールしません。最後の 1 つは、`scripts/config.sh` の複製を一時フォルダで動かします（数分かかります）。
+Mac の設定を変えず、何もインストールしません。`tests/` の中のテストを全部実行します（数分かかります）。`scripts/config.sh` と `scripts/link.sh` は、複製を一時フォルダで動かして確かめます。
 
 # 自動化できなかったもの
 

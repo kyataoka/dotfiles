@@ -39,6 +39,7 @@ PATTERNS = {
     "overwrite": r"上書きしますか|overwrite it",
     "name": r"コンピュータ名を入力|Enter computer_name",
     "host": r"(?<!ローカル)ホスト名を入力 \(|Enter hostname",
+    "host_mac": r"(?<!ローカル)ホスト名を入力 \(デフォルト: mac\)|Enter hostname \(default: mac\)",
     "bad_host": r"(?<!ローカル)ホスト名に使えるのは|A host name may only",
     "bad_local": r"ローカルホスト名に使えるのは|A local host name may only",
     "local": r"ローカルホスト名を入力|Enter local_hostname",
@@ -158,6 +159,16 @@ class Terminal:
             self.pump(0.1)
         return note(False, label, "出てこなかった")
 
+    def shows(self, label, *texts, timeout=10.0):
+        """Wait until every text has been printed. The screen is drawn in pieces, so a text
+        that belongs to it may arrive a moment after its header."""
+        end = time.time() + timeout
+        while time.time() < end:
+            if all(text in self.text() for text in texts):
+                return note(True, label)
+            self.pump(0.1)
+        return note(False, label, "出てこなかった")
+
     def absent(self, key, label, wait=1.0):
         """The pattern must not show up on its own: the script has to be waiting for an answer."""
         self.pump(wait)
@@ -249,8 +260,7 @@ def scenarios(tmp):
     term = Terminal(copy)
     term.expect("name", "コンピュータ名の質問が出る")
     term.send("書斎のMac\r")
-    term.expect("host", "ホスト名の質問が出る")
-    note("mac)" in term.text(max(term.pos - 10, 0))[:60], "初期値は英数字の部分だけになる", term.text(max(term.pos - 10, 0))[:60])
+    term.expect("host_mac", "ホスト名の質問が、英数字の部分だけの初期値（mac）で出る")
     term.send("\r")
     term.expect("local", "ローカルホスト名の質問が出る")
     term.send("書斎\r")
@@ -363,12 +373,12 @@ def scenarios(tmp):
     term = to_selection(copy)
     term.send("y\r")
     term.expect("page1", "1 ページ目が出る")
-    note("artemnovichkov/tap/hinge" in term.text() and "cbonsai" in term.text(), "tap 付き・オプション付きの項目も一覧に出る")
+    term.shows("tap 付き・オプション付きの項目も一覧に出る", "artemnovichkov/tap/hinge", "cbonsai")
     term.send(DOWN, " ", "\r")
     term.expect("page2", "2 ページ目が出る")
     term.send(DOWN, " ", "\r")
     term.expect("page3", "3 ページ目が出る")
-    note("1Password for Safari" in term.text(), "空白入りのアプリ名が一覧に出る")
+    term.shows("空白入りのアプリ名が一覧に出る", "1Password for Safari")
     term.send(" ", "\r")
     term.expect("done", "選択完了の案内が出る")
     term.finish("正常に終わる", 0)

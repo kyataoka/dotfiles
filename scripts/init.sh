@@ -35,7 +35,8 @@ fi
 # Install Homebrew
 if ! command -v brew &> /dev/null; then
   yes "" | /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-  (echo; echo 'eval "$(/opt/homebrew/bin/brew shellenv)"') >> "${ZDOTDIR:-$HOME}/.zprofile"
+  # Nothing is appended to ~/.zprofile: it is a link into the Prezto checkout, whose own zprofile
+  # already puts Homebrew's bin and sbin at the front of PATH (after that, `brew shellenv` prints nothing).
 fi
 
 # Set up Homebrew environment

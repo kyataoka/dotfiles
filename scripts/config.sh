@@ -4,6 +4,7 @@ set -e
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
+source "$ROOT_DIR/scripts/lib/hostname.sh"
 
 # config
 new_config_file="$CONFIG_FILE"
@@ -19,21 +20,26 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
     read "computer_name?${_MSG[enter_computer_name]}" || exit 1
   done
 
-  # Generate a default hostname based on the computer name
-  # Convert to lowercase, replace spaces with hyphens, and remove apostrophes
-  default_hostname=$(echo "$computer_name" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -d "'")
+  # Generate a default hostname based on the computer name (lowercase letters, digits and hyphens only)
+  default_hostname=$(hostname_default "$computer_name")
 
-  read "hostname?$(printf "${_MSG[enter_hostname]}" "$default_hostname")"
-  if [ -z "$hostname" ]; then
-    hostname=$default_hostname
-  else
-    # Update the default hostname if a new hostname is provided
-    default_hostname=$hostname
-  fi
-  read "local_hostname?$(printf "${_MSG[enter_local_hostname]}" "$default_hostname")"
-  if [ -z "$local_hostname" ]; then
-    local_hostname=$default_hostname
-  fi
+  # An empty answer takes the default. A name scutil would refuse is asked again here,
+  # because system_config.sh would otherwise stop halfway through.
+  while true; do
+    read "hostname?$(printf "${_MSG[enter_hostname]}" "$default_hostname")" || exit 1
+    hostname="${hostname:-$default_hostname}"
+    if is_hostname "$hostname"; then break; fi
+    echo "${_MSG[invalid_hostname]}"
+  done
+
+  # The local hostname is a single word, so its default is the first part of the hostname
+  default_local_hostname="${hostname%%.*}"
+  while true; do
+    read "local_hostname?$(printf "${_MSG[enter_local_hostname]}" "$default_local_hostname")" || exit 1
+    local_hostname="${local_hostname:-$default_local_hostname}"
+    if is_local_hostname "$local_hostname"; then break; fi
+    echo "${_MSG[invalid_local_hostname]}"
+  done
 
   # Sharing services and never sleeping suit a Mac that stays in one place, so each Mac chooses.
   # system_config.sh applies them only for "on".

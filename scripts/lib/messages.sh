@@ -24,6 +24,9 @@ _load_ja() {
   # init.sh
   _MSG[clt_waiting]="Xcode Command Line Toolsのインストールが終わるのを待っています。表示されたダイアログでインストールを進めてください..."
 
+  # link.sh
+  _MSG[backed_up]="既存の %s を %s に退避しました"
+
   # brew.sh
   _MSG[brew_bundle_failed]="一部のパッケージのインストールに失敗しました"
   _MSG[continue_prompt]="セットアップを続行しますか？ (y/n) "
@@ -41,6 +44,8 @@ _load_ja() {
   _MSG[enter_computer_name]="コンピュータ名を入力: "
   _MSG[enter_hostname]="ホスト名を入力 (デフォルト: %s): "
   _MSG[enter_local_hostname]="ローカルホスト名を入力 (デフォルト: %s): "
+  _MSG[invalid_hostname]="ホスト名に使えるのは、英数字・ハイフン・ピリオドだけです（先頭と末尾は英数字）"
+  _MSG[invalid_local_hostname]="ローカルホスト名に使えるのは、英数字とハイフンだけです（先頭と末尾は英数字）"
   _MSG[new_settings]="新しい設定:"
   _MSG[enable_sharing]="ファイル共有・画面共有・リモートログインを有効にしますか？ (y/n) "
   _MSG[disable_sleep]="スリープを無効にしますか？（常に起動したままにするMac向け） (y/n) "
@@ -89,6 +94,9 @@ _load_en() {
   # init.sh
   _MSG[clt_waiting]="Waiting for the Xcode Command Line Tools to finish installing. Follow the dialog that opened..."
 
+  # link.sh
+  _MSG[backed_up]="Moved the existing %s to %s"
+
   # brew.sh
   _MSG[brew_bundle_failed]="Some packages failed to install"
   _MSG[continue_prompt]="Do you want to continue setup? (y/n) "
@@ -106,6 +114,8 @@ _load_en() {
   _MSG[enter_computer_name]="Enter computer_name: "
   _MSG[enter_hostname]="Enter hostname (default: %s): "
   _MSG[enter_local_hostname]="Enter local_hostname (default: %s): "
+  _MSG[invalid_hostname]="A host name may only contain letters, digits, hyphens and periods (starting and ending with a letter or digit)"
+  _MSG[invalid_local_hostname]="A local host name may only contain letters, digits and hyphens (starting and ending with a letter or digit)"
   _MSG[new_settings]="New settings:"
   _MSG[enable_sharing]="Turn on file sharing, screen sharing and remote login? (y/n) "
   _MSG[disable_sleep]="Turn off sleep? (for a Mac that stays on all the time) (y/n) "
