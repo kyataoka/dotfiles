@@ -45,6 +45,7 @@ PATTERNS = {
     "local": r"ローカルホスト名を入力|Enter local_hostname",
     "sharing": r"リモートログインを有効にしますか|remote login\?",
     "sleep": r"スリープを無効にしますか|Turn off sleep",
+    "xcode": r"Xcodeをインストールしますか|install Xcode\?",
     "save": r"保存しますか|save the new configuration",
     "select": r"選択しますか|select packages",
     "all": r"全パッケージ|Installing all packages",
@@ -60,7 +61,7 @@ PATTERNS = {
 
 INI = (
     "[name]\ncomputer_name = Test Mac\nhostname = test-mac\nlocal_hostname = test-mac\n"
-    "\n[options]\nsharing = on\nnever_sleep = off\n"
+    "\n[options]\nsharing = on\nnever_sleep = off\nxcode = on\n"
 )
 
 passed = 0
@@ -243,8 +244,10 @@ def scenarios(tmp):
     term.expect("sharing", "共有の質問が出る")
     term.send("y", "\r")
     term.expect("sleep", "y のあとに Enter を押しても、スリープの質問は答えを待つ")
-    term.absent("save", "スリープの質問が勝手に進まない")
+    term.absent("xcode", "スリープの質問が勝手に進まない")
     term.send("n\r")
+    term.expect("xcode", "Xcode の質問が出る")
+    term.send("y\r")
     term.expect("save", "保存の質問が出る")
     term.send("y", "\r")
     term.expect("select", "パッケージ選択の質問が出る")
@@ -271,12 +274,14 @@ def scenarios(tmp):
     term.send("n\r")
     term.expect("sleep", "スリープの質問が出る")
     term.send("n\r")
+    term.expect("xcode", "Xcode の質問が出る")
+    term.send("n\r")
     term.expect("save", "保存の質問が出る")
     term.send("y\r")
     term.expect("select", "パッケージ選択の質問が出る")
     term.send("n\r")
     term.finish("正常に終わる", 0)
-    expected = "[name]\ncomputer_name = 書斎のMac\nhostname = mac\nlocal_hostname = mac\n\n[options]\nsharing = off\nnever_sleep = off\n"
+    expected = "[name]\ncomputer_name = 書斎のMac\nhostname = mac\nlocal_hostname = mac\n\n[options]\nsharing = off\nnever_sleep = off\nxcode = off\n"
     note(read(copy.config) == expected, "コンピュータ名は日本語のまま、ホスト名は英数字で保存される", repr(read(copy.config)))
 
     print("\n[設定ファイルがある Mac で、上書きを途中でやめる]", flush=True)
@@ -294,6 +299,8 @@ def scenarios(tmp):
     term.expect("sharing", "共有の質問が出る")
     term.send("n\r")
     term.expect("sleep", "スリープの質問が出る")
+    term.send("n\r")
+    term.expect("xcode", "Xcode の質問が出る")
     term.send("n\r")
     term.expect("save", "保存の質問が出る")
     term.send("n\r")

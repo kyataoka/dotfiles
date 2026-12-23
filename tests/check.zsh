@@ -120,6 +120,12 @@ expect_none "スクリプトが ~/.zprofile などに追記しない（必要な
       cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
   done
 )"}
+# Installing Xcode asks for an Apple ID in the terminal, so it comes after everything that runs unattended.
+if [[ "${steps[-1]}" == xcode.sh ]]; then
+  ok "xcode.sh（Apple ID の入力が要る）が手順の最後にある"
+else
+  ng "xcode.sh（Apple ID の入力が要る）が手順の最後にある" "手順: ${(j:,:)steps}"
+fi
 # config.sh lists the packages with Homebrew, which init.sh installs.
 if (( ${steps[(Ie)init.sh]} && ${steps[(Ie)init.sh]} < ${steps[(Ie)config.sh]} )); then
   ok "config.sh が init.sh（Homebrew の導入）より後にある"
@@ -245,7 +251,7 @@ expect_none "同じアプリが重複していない" ${(f)"$(grep -v '^$' "$doc
 section "マシン固有の設定（config.ini）"
 # "<section> <key>" for every value a script reads, and for every value the template holds.
 readonly -a config_reads=(${(f)"$(
-  grep -ohE 'read_config "[a-z_]+" "[a-z_]+"' "$ROOT"/scripts/*.sh 2>/dev/null |
+  grep -ohE 'read_config "[a-z_]+" "[a-z_]+"' "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh 2>/dev/null |
     sed -E 's/read_config "([a-z_]+)" "([a-z_]+)"/\1 \2/' | LC_ALL=C sort -u
 )"})
 readonly -a config_example_keys=(${(f)"$(
@@ -263,6 +269,11 @@ expect_none "読まれるセクションとキーをすべて config.sh が書�
 # Sharing services and the sleep settings change how exposed and how awake a Mac is, so they are
 # applied only when asked for in config.sh, never unconditionally.
 readonly system_config_sh="$ROOT/scripts/system_config.sh"
+if (( ${config_reads[(Ie)options xcode]} )); then
+  ok "Xcode を入れるかどうかを config.ini の希望（options.xcode）で決める"
+else
+  ng "Xcode を入れるかどうかを config.ini の希望（options.xcode）で決める" "read_config \"options\" \"xcode\" が無い"
+fi
 expect_none "system_config.sh が共有とスリープの希望（options）を読む" ${(f)"$(
   for key in sharing never_sleep; do
     (( ${config_reads[(Ie)options $key]} )) || print -r -- "options.$key"
