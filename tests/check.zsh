@@ -71,7 +71,7 @@ section "構文"
 readonly -a syntax_targets=(
   "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh"
   "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh "$ROOT"/tests/*.zsh
-  "$ROOT/files/zsh/zshrc" "$ROOT/files/zsh/zpreztorc"
+  "$ROOT"/files/zsh/*
 )
 expect_none "スクリプトと zsh の設定が構文チェックを通る（${#syntax_targets} ファイル）" ${(f)"$(
   for f in $syntax_targets; do
@@ -113,6 +113,13 @@ if [[ -n "$clt_wait_line" && -n "$git_line" && "$clt_wait_line" -lt "$git_line" 
 else
   ng "init.sh が Xcode のツールの導入完了を待ってから git を使う" "行番号 — 待つ行: ${clt_wait_line:-無し} / git clone: ${git_line:-無し}"
 fi
+# ~/.zprofile is a link into the Prezto checkout until link.sh replaces it, so appending to it edits Prezto.
+expect_none "スクリプトが ~/.zprofile などに追記しない（必要な設定は files/ に持つ）" ${(f)"$(
+  for f in $script_files; do
+    grep -nE '>>[[:space:]]*"?(\$\{ZDOTDIR:-\$HOME\}|\$HOME|~)/\.z' "$f" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' |
+      cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
+  done
+)"}
 # config.sh lists the packages with Homebrew, which init.sh installs.
 if (( ${steps[(Ie)init.sh]} && ${steps[(Ie)init.sh]} < ${steps[(Ie)config.sh]} )); then
   ok "config.sh が init.sh（Homebrew の導入）より後にある"
@@ -121,17 +128,21 @@ else
 fi
 
 section "リンクと削除の対応（link.sh / uninstall.sh）"
-# One "<source under files/> <destination under ~/>" entry per ln line.
+# One "<source under files/> <destination under ~/>" entry per call of the link function.
 readonly -a links=(${(f)"$(
-  sed -nE 's#^ln -sf "\$ROOT_DIR"/(files/[^ ]+) (~/[^ ]+)$#\1 \2#p' "$link_sh" 2>/dev/null
+  sed -nE 's#^link "\$ROOT_DIR"/(files/[^ ]+) (~/[^ ]+)$#\1 \2#p' "$link_sh" 2>/dev/null
 )"})
-readonly -i ln_lines=$(grep -c '^ln ' "$link_sh" 2>/dev/null)
+readonly -i link_lines=$(grep -c '^link ' "$link_sh" 2>/dev/null)
 expect_some "link.sh からリンクを読み取れる" ${#links}
-if (( ${#links} == ln_lines )); then
-  ok "link.sh の ln 行をすべて解釈できる"
+if (( ${#links} == link_lines )); then
+  ok "link.sh の link 行をすべて解釈できる"
 else
-  ng "link.sh の ln 行をすべて解釈できる" "ln 行は $ln_lines、解釈できたのは ${#links}"
+  ng "link.sh の link 行をすべて解釈できる" "link 行は $link_lines、解釈できたのは ${#links}"
 fi
+# ln -sf replaces a file that is already there without a trace; the link function moves it to backup/ first.
+expect_none "link.sh が ln を直接呼ばず、退避してからリンクする link 関数を使う" ${(f)"$(
+  grep -nE '^ln ' "$link_sh" 2>/dev/null | cut -c1-70
+)"}
 expect_none "リンク元のファイルがすべてある" ${(f)"$(
   for l in $links; do
     [[ -f "$ROOT/${l%% *}" ]] || print -r -- "${l%% *}"

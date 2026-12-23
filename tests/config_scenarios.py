@@ -38,7 +38,9 @@ CTRL_C = "\x03"
 PATTERNS = {
     "overwrite": r"上書きしますか|overwrite it",
     "name": r"コンピュータ名を入力|Enter computer_name",
-    "host": r"ホスト名を入力 \(|Enter hostname",
+    "host": r"(?<!ローカル)ホスト名を入力 \(|Enter hostname",
+    "bad_host": r"(?<!ローカル)ホスト名に使えるのは|A host name may only",
+    "bad_local": r"ローカルホスト名に使えるのは|A local host name may only",
     "local": r"ローカルホスト名を入力|Enter local_hostname",
     "sharing": r"リモートログインを有効にしますか|remote login\?",
     "sleep": r"スリープを無効にしますか|Turn off sleep",
@@ -218,8 +220,14 @@ def scenarios(tmp):
     term.expect("name", "空のまま Enter を押すと、もう一度聞く")
     term.send("Test Mac\r")
     term.expect("host", "ホスト名の質問が出る")
+    term.send("my mac\r")
+    term.expect("bad_host", "空白入りのホスト名には案内が出る")
+    term.expect("host", "ホスト名をもう一度聞く")
     term.send("\r")
     term.expect("local", "ローカルホスト名の質問が出る")
+    term.send("test.mac\r")
+    term.expect("bad_local", "ピリオド入りのローカルホスト名には案内が出る")
+    term.expect("local", "ローカルホスト名をもう一度聞く")
     term.send("\r")
     term.expect("sharing", "共有の質問が出る")
     term.send("y", "\r")
@@ -235,6 +243,31 @@ def scenarios(tmp):
     term.finish("正常に終わる", 0)
     note(read(copy.config) == INI, "config.ini が入力どおりに書かれる", repr(read(copy.config)))
     note(read(copy.skip) is None, ".brew_skip は作られない")
+
+    print("\n[日本語のコンピュータ名]", flush=True)
+    copy = Copy(tmp, "japanese")
+    term = Terminal(copy)
+    term.expect("name", "コンピュータ名の質問が出る")
+    term.send("書斎のMac\r")
+    term.expect("host", "ホスト名の質問が出る")
+    note("mac)" in term.text(max(term.pos - 10, 0))[:60], "初期値は英数字の部分だけになる", term.text(max(term.pos - 10, 0))[:60])
+    term.send("\r")
+    term.expect("local", "ローカルホスト名の質問が出る")
+    term.send("書斎\r")
+    term.expect("bad_local", "日本語のローカルホスト名には案内が出る")
+    term.expect("local", "ローカルホスト名をもう一度聞く")
+    term.send("\r")
+    term.expect("sharing", "共有の質問が出る")
+    term.send("n\r")
+    term.expect("sleep", "スリープの質問が出る")
+    term.send("n\r")
+    term.expect("save", "保存の質問が出る")
+    term.send("y\r")
+    term.expect("select", "パッケージ選択の質問が出る")
+    term.send("n\r")
+    term.finish("正常に終わる", 0)
+    expected = "[name]\ncomputer_name = 書斎のMac\nhostname = mac\nlocal_hostname = mac\n\n[options]\nsharing = off\nnever_sleep = off\n"
+    note(read(copy.config) == expected, "コンピュータ名は日本語のまま、ホスト名は英数字で保存される", repr(read(copy.config)))
 
     print("\n[設定ファイルがある Mac で、上書きを途中でやめる]", flush=True)
     copy = Copy(tmp, "overwrite", INI)
