@@ -395,6 +395,27 @@ def scenarios(tmp):
     note(read(copy.skip) == expected, "オプション付きの項目と空白入りのアプリを外せる", f"期待 {expected!r} / 実際 {read(copy.skip)!r}")
     note(read(copy.brewfile) == rich, "Brewfile は書き換えられない")
 
+    print("\n[同じ名前の App Store アプリが 2 つある Brewfile]", flush=True)
+    same_names = (
+        'brew "cbonsai"\n'
+        'mas "Keynote", id: 409183694\n'
+        'mas "Pages", id: 409201541\n'
+        'mas "Pages", id: 361309726\n'
+    )
+    copy = Copy(tmp, "same-names", INI)
+    write(copy.brewfile, same_names)
+    term = to_selection(copy)
+    term.send("y\r")
+    term.expect("page1", "1 ページ目が出る")
+    term.send("\r")
+    term.expect("page3", "アプリが無いので 3 ページ目へ進む")
+    term.shows("2 つ目は ID 付きで表示され、見分けられる", "Pages (361309726)")
+    term.send(DOWN, DOWN, " ", "\r")
+    term.expect("done", "選択完了の案内が出る")
+    term.finish("正常に終わる", 0)
+    expected = "brew \ncask \nmas 361309726\n"
+    note(read(copy.skip) == expected, "外した 1 つだけが飛ばす項目になる（同じ名前のもう 1 つは残る）", f"期待 {expected!r} / 実際 {read(copy.skip)!r}")
+
     print("\n[壊れた Brewfile]", flush=True)
     copy = Copy(tmp, "broken", INI)
     write(copy.brewfile, 'brew "cbonsai\n')
