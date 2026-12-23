@@ -2,9 +2,18 @@
 set -e
 
 source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
+source "$ROOT_DIR/scripts/lib/messages.sh"
 
 # Install Xcode command line tools
 xcode-select --install || true
+# The command above only opens the installer and returns. git, which the steps below use,
+# does not work until the tools are in place.
+if ! xcode-select -p &> /dev/null; then
+  echo "${_MSG[clt_waiting]}"
+  until xcode-select -p &> /dev/null; do
+    sleep 5
+  done
+fi
 
 # Accept Xcode license with agreement
 sudo xcodebuild -license accept || true

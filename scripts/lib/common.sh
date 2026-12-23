@@ -13,7 +13,11 @@ BREW_BIN="/opt/homebrew/bin/brew"
 
 # config.ini から値を読み取る
 # 使用例: read_config "name" "computer_name"
+# キーは完全一致で、指定したセクションの中だけを探す。見つからなければ何も出力しない
 read_config() {
   local section="$1" key="$2"
-  awk -F ' = ' "/^\[$section\]/{f=1} f==1&&/^$key/{print \$2; exit}" "$CONFIG_FILE"
+  awk -F ' = ' -v section="[$section]" -v key="$key" '
+    /^\[/ { in_section = ($0 == section); next }
+    in_section && $1 == key { sub(/^[^=]* = /, ""); print; exit }
+  ' "$CONFIG_FILE"
 }

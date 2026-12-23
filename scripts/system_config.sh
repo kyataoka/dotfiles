@@ -56,17 +56,21 @@ sudo scutil --set HostName "$hostname"
 local_hostname=$(read_config "name" "local_hostname")
 sudo scutil --set LocalHostName "$local_hostname"
 
-# Set file sharing to ON
-sudo launchctl enable system/com.apple.smbd
-sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.smbd.plist || true
+# The sharing services are turned on only when chosen in config.sh ([options] sharing = on).
+# Without that choice nothing is changed here, in either direction.
+if [ "$(read_config "options" "sharing")" = "on" ]; then
+  # Set file sharing to ON
+  sudo launchctl enable system/com.apple.smbd
+  sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.smbd.plist || true
 
-# Set screen sharing to ON
-sudo launchctl enable system/com.apple.screensharing
-sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
+  # Set screen sharing to ON
+  sudo launchctl enable system/com.apple.screensharing
+  sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
 
-# Set remote login to ON
-sudo launchctl enable system/ssh
-sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+  # Set remote login to ON
+  sudo launchctl enable system/ssh
+  sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+fi
 
 ###############################################################################
 # Keyboard settings
@@ -210,17 +214,21 @@ killall Dock
 # Sleep settings
 ###############################################################################
 
-# Set computer sleep to never
-sudo pmset -a sleep 0
+# Sleep is turned off only when chosen in config.sh ([options] never_sleep = on).
+# Without that choice nothing is changed here, in either direction.
+if [ "$(read_config "options" "never_sleep")" = "on" ]; then
+  # Set computer sleep to never
+  sudo pmset -a sleep 0
 
-# Set screen saver to never start
-defaults -currentHost write com.apple.screensaver idleTime -int 0
+  # Set screen saver to never start
+  defaults -currentHost write com.apple.screensaver idleTime -int 0
 
-# Set display sleep to never
-sudo pmset -a displaysleep 0
+  # Set display sleep to never
+  sudo pmset -a displaysleep 0
 
-# Set disk sleep to never
-sudo pmset -a disksleep 0
+  # Set disk sleep to never
+  sudo pmset -a disksleep 0
+fi
 
 ###############################################################################
 # Status Menu settings

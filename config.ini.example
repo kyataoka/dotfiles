@@ -2,3 +2,7 @@
 computer_name = MyMac
 hostname = MyMac
 local_hostname = MyMac
+
+[options]
+sharing = off
+never_sleep = off

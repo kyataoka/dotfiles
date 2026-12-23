@@ -17,6 +17,13 @@ _load_ja() {
   _MSG[nopasswd_failed]="NOPASSWD設定を有効にできませんでした。パスワードを求められたら入力してください"
   _MSG[restart_prompt]="システムを再起動しますか？ (y/n) "
 
+  # uninstall.sh
+  _MSG[uninstall_warning]="Homebrewの全パッケージとHomebrew本体、App Storeアプリ、グローバルnpmパッケージ、mise・Rustのデータ、ホームのドットファイルを削除します。\nシステム設定は元に戻りません。"
+  _MSG[uninstall_prompt]="本当にアンインストールしますか？ (y/n) "
+
+  # init.sh
+  _MSG[clt_waiting]="Xcode Command Line Toolsのインストールが終わるのを待っています。表示されたダイアログでインストールを進めてください..."
+
   # brew.sh
   _MSG[brew_bundle_failed]="一部のパッケージのインストールに失敗しました"
   _MSG[continue_prompt]="セットアップを続行しますか？ (y/n) "
@@ -35,6 +42,8 @@ _load_ja() {
   _MSG[enter_hostname]="ホスト名を入力 (デフォルト: %s): "
   _MSG[enter_local_hostname]="ローカルホスト名を入力 (デフォルト: %s): "
   _MSG[new_settings]="新しい設定:"
+  _MSG[enable_sharing]="ファイル共有・画面共有・リモートログインを有効にしますか？ (y/n) "
+  _MSG[disable_sleep]="スリープを無効にしますか？（常に起動したままにするMac向け） (y/n) "
   _MSG[save_config]="新しい設定を保存しますか？ (y/n) "
   _MSG[config_saved]="設定を保存しました: '%s'"
   _MSG[select_packages]="インストールするパッケージを選択しますか？ (y/n) "
@@ -73,6 +82,13 @@ _load_en() {
   _MSG[nopasswd_failed]="Could not enable the temporary NOPASSWD setting. Enter your password when asked."
   _MSG[restart_prompt]="Do you want to restart the system now? (y/n) "
 
+  # uninstall.sh
+  _MSG[uninstall_warning]="This removes every Homebrew package and Homebrew itself, App Store apps, global npm packages, the data of mise and Rust, and the dotfiles in your home folder.\nSystem settings are not restored."
+  _MSG[uninstall_prompt]="Do you really want to uninstall? (y/n) "
+
+  # init.sh
+  _MSG[clt_waiting]="Waiting for the Xcode Command Line Tools to finish installing. Follow the dialog that opened..."
+
   # brew.sh
   _MSG[brew_bundle_failed]="Some packages failed to install"
   _MSG[continue_prompt]="Do you want to continue setup? (y/n) "
@@ -91,6 +107,8 @@ _load_en() {
   _MSG[enter_hostname]="Enter hostname (default: %s): "
   _MSG[enter_local_hostname]="Enter local_hostname (default: %s): "
   _MSG[new_settings]="New settings:"
+  _MSG[enable_sharing]="Turn on file sharing, screen sharing and remote login? (y/n) "
+  _MSG[disable_sleep]="Turn off sleep? (for a Mac that stays on all the time) (y/n) "
   _MSG[save_config]="Do you want to save the new configuration? (y/n) "
   _MSG[config_saved]="New configuration saved to '%s'"
   _MSG[select_packages]="Do you want to select packages to install? (y/n) "

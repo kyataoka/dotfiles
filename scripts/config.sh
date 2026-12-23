@@ -35,11 +35,18 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
     local_hostname=$default_hostname
   fi
 
+  # Sharing services and never sleeping suit a Mac that stays in one place, so each Mac chooses.
+  # system_config.sh applies them only for "on".
+  if confirm "${_MSG[enable_sharing]}"; then sharing=on; else sharing=off; fi
+  if confirm "${_MSG[disable_sleep]}"; then never_sleep=on; else never_sleep=off; fi
+
   # Display the new settings
   echo "${_MSG[new_settings]}"
   echo "computer_name = $computer_name"
   echo "hostname = $hostname"
   echo "local_hostname = $local_hostname"
+  echo "sharing = $sharing"
+  echo "never_sleep = $never_sleep"
 
   if ! confirm "${_MSG[save_config]}"; then
     echo "${_MSG[exit]}"
@@ -52,6 +59,10 @@ if [ ! -f "$new_config_file" ] || confirm "${_MSG[config_exists]}"; then
     echo "computer_name = $computer_name"
     echo "hostname = $hostname"
     echo "local_hostname = $local_hostname"
+    echo ""
+    echo "[options]"
+    echo "sharing = $sharing"
+    echo "never_sleep = $never_sleep"
   } >| "$new_config_file"
 
   printf "${_MSG[config_saved]}\n" "$new_config_file"
