@@ -385,6 +385,15 @@ configure_terminal() {
 }
 
 ###############################################################################
+# Developer settings
+###############################################################################
+
+configure_developer() {
+  # Set developer mode to ON (debugging stops asking for an administrator password each time)
+  sudo DevToolsSecurity -enable
+}
+
+###############################################################################
 # Other settings
 ###############################################################################
 
@@ -426,6 +435,7 @@ run_section "Sleep" configure_sleep
 run_section "Status menu" configure_status_menu
 run_section "Windows" configure_windows
 run_section "Terminal" configure_terminal
+run_section "Developer" configure_developer
 run_section "Other" configure_other
 
 if ! report_failed_sections; then
