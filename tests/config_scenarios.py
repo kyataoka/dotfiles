@@ -47,6 +47,7 @@ PATTERNS = {
     "sleep": r"スリープを無効にしますか|Turn off sleep",
     "xcode": r"Xcodeをインストールしますか|install Xcode\?",
     "save": r"保存しますか|save the new configuration",
+    "mas_notice": r"App Storeにサインイン|signed in to the App Store",
     "select": r"選択しますか|select packages",
     "all": r"全パッケージ|Installing all packages",
     "hint": r"y か n|type y or n",
@@ -250,6 +251,7 @@ def scenarios(tmp):
     term.send("y\r")
     term.expect("save", "保存の質問が出る")
     term.send("y", "\r")
+    term.expect("mas_notice", "App Store へのサインインが要るという案内が出る")
     term.expect("select", "パッケージ選択の質問が出る")
     term.absent("all", "選択の質問が勝手に「いいえ」にならない")
     term.send("n\r")

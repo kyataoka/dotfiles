@@ -113,6 +113,29 @@ if [[ -n "$clt_wait_line" && -n "$git_line" && "$clt_wait_line" -lt "$git_line" 
 else
   ng "init.sh が Xcode のツールの導入完了を待ってから git を使う" "行番号 — 待つ行: ${clt_wait_line:-無し} / git clone: ${git_line:-無し}"
 fi
+# ~/.zshrc is the interactive configuration: sourcing it brings hundreds of aliases (rm -i, ...) and options
+# such as noclobber into a script, and it changes whenever a tool appends to it. The steps only need Homebrew
+# on PATH, which use_homebrew (scripts/lib/common.sh) provides.
+expect_none "手順のスクリプトが対話用の ~/.zshrc を読み込まない" ${(f)"$(
+  for f in "$ROOT"/scripts/*.sh; do
+    grep -nE '^[[:space:]]*(source|\.)[[:space:]]+(~|\$HOME|"\$HOME)/\.zshrc' "$f" 2>/dev/null | cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
+  done
+)"}
+expect_none "Homebrew で入るコマンドを使う手順が、先に use_homebrew を呼ぶ" ${(f)"$(
+  for f in "$ROOT"/scripts/*.sh; do
+    [[ "${f:t}" == init.sh ]] && continue
+    used=$(first_line '(^|[[:space:]])(brew|mise|xcodes|dockutil|install_xcode)([[:space:]]|$)' "$f")
+    [[ -n "$used" ]] || continue
+    ready=$(first_line '^use_homebrew$' "$f")
+    [[ -n "$ready" && "$ready" -lt "$used" ]] || print -r -- "${f#$ROOT/}"
+  done
+)"}
+# The file install.sh used to probe may not exist on a Mac that never set up Time Machine.
+if grep -q 'has_full_disk_access' "$install_sh" 2>/dev/null && ! grep -q 'com.apple.TimeMachine' "$install_sh" 2>/dev/null; then
+  ok "install.sh がフルディスクアクセスを has_full_disk_access で確かめる"
+else
+  ng "install.sh がフルディスクアクセスを has_full_disk_access で確かめる"
+fi
 # ~/.zprofile is a link into the Prezto checkout until link.sh replaces it, so appending to it edits Prezto.
 expect_none "スクリプトが ~/.zprofile などに追記しない（必要な設定は files/ に持つ）" ${(f)"$(
   for f in $script_files; do
@@ -145,9 +168,13 @@ if (( ${#links} == link_lines )); then
 else
   ng "link.sh の link 行をすべて解釈できる" "link 行は $link_lines、解釈できたのは ${#links}"
 fi
-# ln -sf replaces a file that is already there without a trace; the link function moves it to backup/ first.
-expect_none "link.sh が ln を直接呼ばず、退避してからリンクする link 関数を使う" ${(f)"$(
-  grep -nE '^ln ' "$link_sh" 2>/dev/null | cut -c1-70
+# ln replaces a file that is already there without a trace, or stops when it may not; the link function
+# (scripts/lib/backup_link.sh) moves the file to backup/ first. Only that library calls ln.
+readonly backup_link_sh="$ROOT/scripts/lib/backup_link.sh"
+expect_none "スクリプトが ln を直接呼ばず、退避してからリンクする link 関数を使う" ${(f)"$(
+  for f in ${script_files:#${(b)backup_link_sh}}; do
+    grep -nE '^[[:space:]]*ln[[:space:]]' "$f" 2>/dev/null | cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
+  done
 )"}
 expect_none "リンク元のファイルがすべてある" ${(f)"$(
   for l in $links; do

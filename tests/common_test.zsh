@@ -1,9 +1,10 @@
 #!/bin/zsh
-# Behaviour tests for read_config in scripts/lib/common.sh.
+# Behaviour tests for scripts/lib/common.sh: read_config and use_homebrew.
 #
 # Reads config.ini.example as its sample, never the real config.ini, and writes nothing.
+# use_homebrew is checked with `brew shellenv`, which only prints settings.
 #
-# Usage: zsh tests/read_config_test.zsh [repository root]
+# Usage: zsh tests/common_test.zsh [repository root]
 
 emulate -L zsh
 
@@ -39,6 +40,24 @@ else
   expect "キー名の途中までは一致としない" "" "$(read_config name host)"
   expect "後ろのセクションにあるキーを拾わない" "" "$(read_config name sharing)"
   expect "前のセクションにあるキーを拾わない" "" "$(read_config options hostname)"
+fi
+
+print -r -- $'\n'"[use_homebrew: Homebrew のコマンドを PATH に入れる]"
+if (( ! $+functions[use_homebrew] )); then
+  ng "scripts/lib/common.sh から use_homebrew を読み込める"
+else
+  ok "scripts/lib/common.sh から use_homebrew を読み込める"
+
+  expect "Homebrew が無ければ何も変えず、成功を返す" "/usr/bin:/bin status=0" \
+    "$(PATH=/usr/bin:/bin; BREW_BIN=/nonexistent/brew; use_homebrew; print -r -- "$PATH status=$?")"
+  if [[ -x "$BREW_BIN" ]]; then
+    expect "Homebrew があれば、その bin が PATH の先頭に入る" "${BREW_BIN:h}" \
+      "$(PATH=/usr/bin:/bin; use_homebrew; print -r -- "${path[1]}")"
+    expect "対話用の設定（別名や noclobber）は持ち込まない" "aliases=0 noclobber=off" \
+      "$(PATH=/usr/bin:/bin; use_homebrew; print -r -- "aliases=${#aliases} noclobber=${options[noclobber]}")"
+  else
+    ok "Homebrew があれば、その bin が PATH の先頭に入る（この Mac に Homebrew が無いので確認していない）"
+  fi
 fi
 
 print -r -- $'\n'"結果: ok $pass / FAIL $fail"
