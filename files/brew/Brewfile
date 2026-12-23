@@ -226,12 +226,6 @@ cask "steam"
 cask "syncroom"
 # Mesh VPN based on WireGuard
 cask "tailscale-app"
-# AI image upscaler
-cask "topaz-gigapixel"
-# AI image enhancer
-cask "topaz-photo"
-# Video upscaler and quality enhancer
-cask "topaz-video"
 # Web browser focusing on security
 cask "tor-browser"
 # Open-source BitTorrent client
