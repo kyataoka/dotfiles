@@ -232,6 +232,50 @@ expect_none "vimrc と dein の toml が同じフォルダにある" ${(f)"$(
   done
 )"}
 
+section "対話と中断"
+# first_line <regex> <file>: the number of the first non-comment line that matches, or nothing.
+first_line() {
+  grep -nE -- "$1" "$2" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1
+}
+readonly -a prompting_files=(
+  "$install_sh" "$uninstall_sh" "$ROOT/update_brewfile.sh" "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh
+)
+# `read -q` takes one key and leaves the Enter that follows for the next question;
+# confirm (scripts/lib/confirm.sh) reads the whole line.
+readonly -i confirm_calls=$(grep -hE '(^|[^[:alnum:]_])confirm "' $prompting_files 2>/dev/null | grep -cvE '^[[:space:]]*#')
+expect_some "confirm を使う確認の質問を読み取れる" $confirm_calls
+expect_none "確認の質問に read -q を直接使っていない" ${(f)"$(
+  for f in $prompting_files; do
+    grep -nE '(^|[^[:alnum:]_])read[[:space:]]+-[[:alpha:]]*q' "$f" 2>/dev/null | grep -vE '^[0-9]+:[[:space:]]*#' |
+      cut -d: -f1 | sed "s#^#${f#$ROOT/}:#"
+  done
+)"}
+# The cleanup has to be armed before the file that lifts the sudo password exists,
+# and zsh skips the EXIT trap when a signal ends the script.
+readonly sudoers_line="$(first_line 'sudo (tee|install|cp|mv) .*\$SUDOERS_TMP' "$install_sh")"
+if [[ -n "$sudoers_line" ]]; then
+  ok "install.sh から sudoers ファイルを置く行を読み取れる（$sudoers_line 行目）"
+else
+  ng "install.sh から sudoers ファイルを置く行を読み取れる"
+fi
+expect_none "後始末の trap（EXIT・INT・TERM）が sudoers ファイルを置く行より前にある" ${(f)"$(
+  for sig in EXIT INT TERM; do
+    armed=$(first_line "^trap .* $sig\$" "$install_sh")
+    [[ -n "$armed" && -n "$sudoers_line" && "$armed" -lt "$sudoers_line" ]] || print -r -- "$sig"
+  done
+)"}
+# mise is missing when it was left out of the package selection or failed to install.
+readonly mise_sh="$ROOT/scripts/mise.sh"
+readonly mise_guard_line="$(first_line 'command -v mise' "$mise_sh")"
+readonly mise_install_line="$(first_line '(^|[[:space:]])mise install' "$mise_sh")"
+if (( ! ${steps[(Ie)mise.sh]} )); then
+  ok "mise.sh が mise の有無を確かめてから mise install を呼ぶ（手順に無いので対象外）"
+elif [[ -n "$mise_guard_line" && -n "$mise_install_line" && "$mise_guard_line" -lt "$mise_install_line" ]]; then
+  ok "mise.sh が mise の有無を確かめてから mise install を呼ぶ"
+else
+  ng "mise.sh が mise の有無を確かめてから mise install を呼ぶ" "行番号 — command -v mise: ${mise_guard_line:-無し} / mise install: ${mise_install_line:-無し}"
+fi
+
 section "説明（CLAUDE.md）"
 readonly -a documented_steps=(${(f)"$(
   grep -oE '^[0-9]+\. `scripts/[a-z_]+\.sh`' "$claude_md" 2>/dev/null | grep -oE '[a-z_]+\.sh'
