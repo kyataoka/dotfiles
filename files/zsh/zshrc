@@ -36,7 +36,8 @@ export PATH="$PATH:$HOME/.lmstudio/bin"
 # mise (asdf takes precedence while it is still set up on this Mac)
 if [[ -d "${ASDF_DATA_DIR:-$HOME/.asdf}/shims" ]]; then
   export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
-  . "$HOME/.asdf/plugins/java/set-java-home.zsh"
+  # The java plugin is optional; without it this file does not exist
+  [[ -f "$HOME/.asdf/plugins/java/set-java-home.zsh" ]] && . "$HOME/.asdf/plugins/java/set-java-home.zsh"
 elif command -v mise &>/dev/null; then
   eval "$(mise activate zsh)"
 fi
@@ -48,8 +49,6 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 # cocoapods
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:/Users/kataokahiroki/.lmstudio/bin"
 
 export PATH="$HOME/.local/bin:$PATH"
 

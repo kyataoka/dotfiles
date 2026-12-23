@@ -2,3 +2,4 @@
 config.ini
 .brew_skip
 files/brew/Brewfile.lock.json
+.claude/settings.local.json
