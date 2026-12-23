@@ -1,4 +1,4 @@
 .DS_Store
 config.ini
-.brewfile_selected
+.brew_skip
 files/brew/Brewfile.lock.json

@@ -46,6 +46,8 @@ _load_ja() {
   _MSG[cancelled]="キャンセルされました"
   _MSG[select_complete]="パッケージ選択完了: %d 件を選択しました"
   _MSG[install_all]="全パッケージをインストールします"
+  _MSG[brew_missing]="Homebrewが見つからないため、パッケージの選択をスキップします"
+  _MSG[brewfile_unreadable]="Brewfileを読み取れませんでした: %s"
 
   # checkbox.sh
   _MSG[checkbox_help]="↑↓:移動  Space:選択/解除  a:全選択  n:全解除  %s  q:キャンセル"
@@ -100,6 +102,8 @@ _load_en() {
   _MSG[cancelled]="Cancelled"
   _MSG[select_complete]="Package selection complete: %d selected"
   _MSG[install_all]="Installing all packages"
+  _MSG[brew_missing]="Homebrew was not found; skipping the package selection"
+  _MSG[brewfile_unreadable]="Could not read the Brewfile: %s"
 
   # checkbox.sh
   _MSG[checkbox_help]="↑↓:Move  Space:Toggle  a:All  n:None  %s  q:Cancel"

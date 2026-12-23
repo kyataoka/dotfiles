@@ -80,8 +80,8 @@ caffeinate -dim -w $SUDO_PID &
 
 # List of scripts to be run
 scripts=(
-  "config.sh"
   "init.sh"
+  "config.sh"
   "link.sh"
   "brew.sh"
   "mise.sh"

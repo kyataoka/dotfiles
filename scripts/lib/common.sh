@@ -6,7 +6,10 @@
 ROOT_DIR="$(cd "$(dirname "$0")"/../.. && pwd)"
 CONFIG_FILE="$ROOT_DIR/config.ini"
 BREWFILE="$ROOT_DIR/files/brew/Brewfile"
-SELECTED_BREWFILE="$ROOT_DIR/.brewfile_selected"
+# パッケージ選択で外された項目（config.sh が書き、brew.sh が読んで削除する）
+BREW_SKIP_FILE="$ROOT_DIR/.brew_skip"
+# link.sh が zshrc を張る前（PATH が通る前）に動く config.sh からも呼べるよう、絶対パスで持つ
+BREW_BIN="/opt/homebrew/bin/brew"
 
 # config.ini から値を読み取る
 # 使用例: read_config "name" "computer_name"

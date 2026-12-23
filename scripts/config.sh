@@ -59,22 +59,35 @@ fi
 
 # パッケージ選択
 echo ""
-if confirm "${_MSG[select_packages]}"; then
+if [ ! -x "$BREW_BIN" ]; then
+  # init.sh installs Homebrew before this script runs; without it the packages cannot be listed
+  rm -f "$BREW_SKIP_FILE"
+  echo "${_MSG[brew_missing]}"
+elif confirm "${_MSG[select_packages]}"; then
   source "$ROOT_DIR/scripts/lib/checkbox.sh"
+  source "$ROOT_DIR/scripts/lib/brew_skip.sh"
   # Without the exit, Ctrl-C would only restore the cursor and the selection would go on
   trap 'tput cnorm; tput sgr0; exit 130' INT TERM
 
-  # Brewfileからアイテムを種類別に抽出
-  brew_items=()
-  cask_items=()
+  # Homebrew reads the Brewfile itself, so tap lines, comments and lines with options are fine
+  # bundle_names <--formula|--cask>
+  bundle_names() {
+    HOMEBREW_NO_AUTO_UPDATE=1 "$BREW_BIN" bundle list "$1" --file="$BREWFILE" 2>/dev/null
+  }
+  if ! brew_names=$(bundle_names --formula) || ! cask_names=$(bundle_names --cask); then
+    printf "${_MSG[brewfile_unreadable]}\n" "$BREWFILE"
+    exit 1
+  fi
+  brew_items=(${(f)brew_names})
+  cask_items=(${(f)cask_names})
+
+  # App Store apps are skipped by ID (their names contain spaces), so name and ID come from the Brewfile lines
   mas_items=()
+  typeset -A mas_ids
   while IFS= read -r line; do
-    if [[ "$line" =~ '^brew "([^"]+)"' ]]; then
-      brew_items+=("${match[1]}")
-    elif [[ "$line" =~ '^cask "([^"]+)"' ]]; then
-      cask_items+=("${match[1]}")
-    elif [[ "$line" =~ '^mas "([^"]+)"' ]]; then
+    if [[ "$line" =~ '^mas "(.+)", id: ([0-9]+)' ]]; then
       mas_items+=("${match[1]}")
+      mas_ids+=("${match[1]}" "${match[2]}")
     fi
   done < "$BREWFILE"
 
@@ -112,24 +125,14 @@ if confirm "${_MSG[select_packages]}"; then
     fi
   fi
 
-  # 選択結果をBrewfile形式で保存
+  # 外された項目を保存する（brew.sh が brew bundle の「飛ばす指定」として渡す）
   tput clear
-  {
-    for item in "${selected_brew[@]}"; do
-      grep -x "brew \"$item\"" "$BREWFILE"
-    done
-    for item in "${selected_cask[@]}"; do
-      grep -x "cask \"$item\"" "$BREWFILE"
-    done
-    for item in "${selected_mas[@]}"; do
-      grep "^mas \"$item\"" "$BREWFILE"
-    done
-  } > "$SELECTED_BREWFILE"
+  brew_skip_lines >| "$BREW_SKIP_FILE"
 
   total=$(( ${#selected_brew[@]} + ${#selected_cask[@]} + ${#selected_mas[@]} ))
   printf "${_MSG[select_complete]}\n" "$total"
 else
-  # 全パッケージをインストール（選択ファイルがあれば削除）
-  rm -f "$SELECTED_BREWFILE"
+  # 全パッケージをインストール（前回の選択結果があれば削除）
+  rm -f "$BREW_SKIP_FILE"
   echo "${_MSG[install_all]}"
 fi
