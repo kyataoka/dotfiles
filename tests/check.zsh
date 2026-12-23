@@ -268,8 +268,25 @@ expect_none "system_config.sh が共有とスリープの希望（options）を�
     (( ${config_reads[(Ie)options $key]} )) || print -r -- "options.$key"
   done
 )"}
-expect_none "共有とスリープの設定が条件の中にある（行頭に置かれていない）" ${(f)"$(
-  grep -nE '^(sudo )?(launchctl|pmset) ' "$system_config_sh" 2>/dev/null | cut -c1-60
+# They sit inside the "if" of their group, so they are indented deeper than the group's own lines.
+expect_none "共有とスリープの設定が条件の中にある（まとまりの直下に置かれていない）" ${(f)"$(
+  grep -nE '^ {0,2}(sudo )?(launchctl|pmset) ' "$system_config_sh" 2>/dev/null | cut -c1-60
+)"}
+
+section "システム設定のまとまり（system_config.sh）"
+# Under set -e one failing command would skip every setting after it. The settings are grouped into
+# configure_* functions and each group is run through run_section (scripts/lib/sections.sh), so a
+# failure ends only its own group.
+readonly -a setting_groups=(${(f)"$(
+  sed -nE 's/^(configure_[a-z_]+)\(\) \{$/\1/p' "$system_config_sh" 2>/dev/null
+)"})
+readonly -a run_groups=(${(f)"$(
+  sed -nE 's/^run_section "[^"]+" (configure_[a-z_]+)$/\1/p' "$system_config_sh" 2>/dev/null
+)"})
+expect_some "system_config.sh から設定のまとまりを読み取れる" ${#setting_groups}
+expect_none "定義したまとまりがすべて run_section で実行される" ${setting_groups:|run_groups} ${run_groups:|setting_groups}
+expect_none "設定のコマンドがまとまりの外（行頭）に無い" ${(f)"$(
+  grep -nE '^(sudo|defaults|killall|dockutil|brew|defaultbrowser|mkdir|launchctl|pmset|scutil|configure_[a-z_]+)( |$)' "$system_config_sh" 2>/dev/null | cut -c1-60
 )"}
 # The file that carries the package selection from config.sh to brew.sh.
 readonly skip_file="$(sed -nE 's#^BREW_SKIP_FILE="\$ROOT_DIR/([^"]+)"$#\1#p' "$common_sh" 2>/dev/null)"
