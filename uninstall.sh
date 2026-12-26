@@ -52,6 +52,9 @@ rm -rf ~/.tmux.conf \
 	~/.gitconfig \
 	~/.gitignore \
 	~/.config/mise/config.toml \
+	~/.config/cmux/cmux.json \
+	~/.config/zed/settings.json \
+	~/.config/ccstatusline/settings.json \
 	~/.local/share/mise \
 	~/.local/state/mise \
 	~/Library/Caches/mise \

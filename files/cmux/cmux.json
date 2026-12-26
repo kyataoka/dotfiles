@@ -1,0 +1,58 @@
+{
+  "$schema" : "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmux.schema.json",
+  "schemaVersion" : 1,
+  "shortcuts" : {
+    "bindings" : {
+      "fileExplorerOpenSelectionFinderAlias" : {
+        "first" : {
+          "command" : true,
+          "control" : true,
+          "key" : "\r",
+          "keyCode" : 36,
+          "option" : false,
+          "shift" : false
+        }
+      },
+      "moveWorkspaceDown" : {
+        "first" : {
+          "command" : true,
+          "control" : true,
+          "key" : "↓",
+          "keyCode" : 125,
+          "option" : true,
+          "shift" : false
+        }
+      },
+      "moveWorkspaceUp" : {
+        "first" : {
+          "command" : true,
+          "control" : true,
+          "key" : "↑",
+          "keyCode" : 126,
+          "option" : true,
+          "shift" : false
+        }
+      },
+      "nextSidebarTab" : {
+        "first" : {
+          "command" : true,
+          "control" : false,
+          "key" : "↓",
+          "keyCode" : 125,
+          "option" : false,
+          "shift" : false
+        }
+      },
+      "prevSidebarTab" : {
+        "first" : {
+          "command" : true,
+          "control" : false,
+          "key" : "↑",
+          "keyCode" : 126,
+          "option" : false,
+          "shift" : false
+        }
+      }
+    }
+  }
+}

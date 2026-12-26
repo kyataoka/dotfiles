@@ -110,6 +110,10 @@ brew "xcodes"
 brew "zlib"
 # Control the hinge angle of a foldable iPhone Simulator
 brew "artemnovichkov/tap/hinge", trusted: true
+brew "meta/fb/idb-companion", trusted: true
+brew "mobile-dev-inc/tap/maestro", trusted: true
+brew "oven-sh/bun/bun", trusted: true
+brew "supabase/tap/supabase", trusted: true
 # Password manager that keeps all passwords secure behind one password
 cask "1password"
 # Command-line interface for 1Password
