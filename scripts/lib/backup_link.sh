@@ -13,9 +13,11 @@ BACKUP_DIR="$ROOT_DIR/backup/dotfiles_$(date +%Y%m%d%H%M%S)"
 link() {
   local file="$1" destination="$2"
   if [[ -e "$destination" && ! -L "$destination" ]]; then
-    mkdir -p "$BACKUP_DIR"
-    mv "$destination" "$BACKUP_DIR/"
-    printf "${_MSG[backed_up]}\n" "$destination" "$BACKUP_DIR"
+    # The place below the home folder is kept: several apps have a file called settings.json
+    local kept="$BACKUP_DIR/${destination#$HOME/}"
+    mkdir -p "${kept:h}"
+    mv "$destination" "$kept"
+    printf "${_MSG[backed_up]}\n" "$destination" "$kept"
   fi
   ln -sf "$file" "$destination"
 }
