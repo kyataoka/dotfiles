@@ -219,6 +219,18 @@ expect_none "brew・cask の行をスクリプトが正規表現で解析して�
   done
 )"}
 expect_none "同じ項目が重複していない" ${(f)"$(grep -vE '^(#|$)' "$brewfile" 2>/dev/null | sort | uniq -d)"}
+# `brew bundle dump` leaves out formulae from a tap that is not trusted on the Mac, without an error, but still
+# writes the tap line. A tap that nothing is installed from is the trace of such a gap.
+readonly -a brew_taps=(${(f)"$(sed -nE 's/^tap "([^"]+)".*/\1/p' "$brewfile" 2>/dev/null)"})
+expect_none "tap にはそこから入れる項目がある（dump が信頼していない tap の項目を省いていない）" ${(f)"$(
+  for t in $brew_taps; do
+    grep -qE "^(brew|cask) \"$t/" "$brewfile" || print -r -- "$t"
+  done
+)"}
+# Without `trusted: true`, a new Mac refuses to install from a third-party tap.
+expect_none "tap から入れる項目に trusted: true が付いている" ${(f)"$(
+  grep -E '^(brew|cask) "[^"/]+/[^"/]+/[^"]+"' "$brewfile" 2>/dev/null | grep -v 'trusted: true' | cut -c1-70
+)"}
 if (( ! ${steps[(Ie)mise.sh]} )) || grep -qE '^brew "mise"' "$brewfile" 2>/dev/null; then
   ok "mise.sh が使う mise が Brewfile にある"
 else
