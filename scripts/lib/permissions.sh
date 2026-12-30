@@ -23,3 +23,14 @@ has_full_disk_access() {
   done
   return 1
 }
+
+# open_full_disk_access_settings
+# 設定アプリの「プライバシーとセキュリティ > フルディスクアクセス」を開く
+open_full_disk_access_settings() {
+  local pane="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+  # A single open stopped at Privacy & Security. System Settings may drop the page name while it
+  # is still starting, so it is opened first and sent to the page once it is up.
+  open "$pane"
+  sleep 3
+  open "$pane?Privacy_AllFiles"
+}

@@ -6,7 +6,7 @@ source "$ROOT_DIR/scripts/lib/permissions.sh"
 
 # Check Terminal Full Disk Access permission
 if ! has_full_disk_access; then
-  open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+  open_full_disk_access_settings
   echo "${_MSG[terminal_fda_guide]}"
   exit 1
 fi
