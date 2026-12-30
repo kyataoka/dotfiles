@@ -41,6 +41,7 @@ _load_ja() {
   _MSG[xcode_signin_notice]="Xcodeをインストールします。Apple ID・パスワード・確認コードを尋ねられたら入力してください（ダウンロードには時間がかかります）"
   _MSG[xcode_formulae_deferred]="Xcodeが必要なため、Xcodeのあとにインストールします: %s"
   _MSG[xcode_formulae_waiting]="Xcodeが無いため、次のパッケージは入れていません（Xcodeを入れたあとに scripts/xcode.sh を実行すると入ります）: %s"
+  _MSG[xcode_retry_prompt]="Xcodeのインストールをもう一度試しますか？ (y/n) "
   _MSG[xcode_install_failed]="Xcodeのインストールまたは初期設定に失敗しました"
 
   # system_config.sh
@@ -122,6 +123,7 @@ _load_en() {
   _MSG[xcode_signin_notice]="Installing Xcode. Enter your Apple ID, password and verification code when asked (the download takes a while)"
   _MSG[xcode_formulae_deferred]="These need Xcode and will be installed after it: %s"
   _MSG[xcode_formulae_waiting]="Not installed because there is no Xcode (run scripts/xcode.sh after installing it): %s"
+  _MSG[xcode_retry_prompt]="Do you want to try installing Xcode again? (y/n) "
   _MSG[xcode_install_failed]="Installing or setting up Xcode failed"
 
   # system_config.sh

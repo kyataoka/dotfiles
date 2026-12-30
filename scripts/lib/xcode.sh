@@ -17,6 +17,7 @@ _xcode_step_failed() {
 
 # install_xcode
 # config.ini の [options] xcode が on のときだけ、最新の Xcode を入れて選択する。
+# 導入に失敗したら（パスワードや確認コードの間違いなど）、やり直すかを尋ねる。
 # 戻り値: 0=完了・対象外・失敗後に続行, 1=失敗して続行を断られた
 install_xcode() {
   if [ "$(read_config "options" "xcode")" != "on" ]; then
@@ -34,10 +35,14 @@ install_xcode() {
     echo "${_MSG[xcode_already_installed]}"
   else
     echo "${_MSG[xcode_signin_notice]}"
-    if ! xcodes install --latest --select; then
-      _xcode_step_failed
-      return
-    fi
+    # xcodes ends when the password or the verification code is mistyped, so it can be started again
+    while ! xcodes install --latest --select; do
+      echo "${_MSG[xcode_install_failed]}"
+      if ! confirm "${_MSG[xcode_retry_prompt]}"; then
+        confirm "${_MSG[continue_prompt]}"
+        return
+      fi
+    done
   fi
 
   # Accept the license and install the components Xcode asks for on first launch.
