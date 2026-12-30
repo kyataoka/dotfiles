@@ -46,5 +46,16 @@ else
     "$(print -r -- "${(j:|:)FULL_DISK_ACCESS_PROBES}" | grep -c 'com.apple.TCC/TCC.db')"
 fi
 
+print -r -- $'\n'"[open_full_disk_access_settings: 設定のページを開く]"
+if (( ! $+functions[open_full_disk_access_settings] )); then
+  ng "scripts/lib/permissions.sh から open_full_disk_access_settings を読み込める"
+else
+  readonly PANE="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+  # open and sleep are stand-ins, so System Settings is not opened
+  expect "設定アプリを開いて待ってから、フルディスクアクセスのページを開く" \
+    "$(print -rl -- "open $PANE" "sleep" "open $PANE?Privacy_AllFiles")" \
+    "$(open() { print -r -- "open $*" }; sleep() { print -r -- sleep }; open_full_disk_access_settings)"
+fi
+
 print -r -- $'\n'"結果: ok $pass / FAIL $fail"
 (( fail == 0 ))
