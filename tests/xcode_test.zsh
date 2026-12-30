@@ -26,6 +26,7 @@ _MSG[xcode_already_installed]="MSG already installed"
 _MSG[xcode_signin_notice]="MSG sign in"
 _MSG[xcode_install_failed]="MSG failed"
 _MSG[continue_prompt]="continue? "
+_MSG[xcode_retry_prompt]="retry? "
 source "$ROOT/scripts/lib/xcode.sh" 2>/dev/null
 
 # lines <line...>: the given lines joined the way the output is compared.
@@ -36,12 +37,14 @@ lines() { print -rl -- "$@" }
 #   OPTION        value of [options] xcode in config.ini
 #   HAVE_XCODES   1 when the xcodes command exists
 #   INSTALLED     what `xcodes installed` prints
-#   INSTALL_FAILS 1 when `xcodes install` fails
+#   INSTALL_FAILS how many times `xcodes install` fails before it succeeds
+#   RETRY         the answer to "retry?"
 #   SUDO_FAILS    1 when the commands run with sudo fail
 #   ANSWER        the answer to "continue?"
 outcome() {
   (
     PATH=/nonexistent
+    integer failures_left=${INSTALL_FAILS:-0}
     read_config() { [[ "$1.$2" == options.xcode ]] && print -r -- "$OPTION"; return 0 }
     xcodes() {
       if [[ "$1" == installed ]]; then
@@ -49,11 +52,11 @@ outcome() {
         return 0
       fi
       print -r -- "RUN xcodes $*"
-      [[ "$1" == install && "$INSTALL_FAILS" == 1 ]] && return 1
+      if [[ "$1" == install ]] && (( failures_left > 0 )); then (( failures_left -= 1 )); return 1; fi
       return 0
     }
     sudo() { print -r -- "RUN sudo $*"; [[ "$SUDO_FAILS" == 1 ]] && return 1; return 0 }
-    confirm() { print -r -- "ASK $1"; [[ "$ANSWER" == y ]] }
+    confirm() { print -r -- "ASK $1"; if [[ "$1" == "retry? " ]]; then [[ "$RETRY" == y ]]; else [[ "$ANSWER" == y ]]; fi }
     [[ "$HAVE_XCODES" == 1 ]] || unfunction xcodes
     ( set -e; install_xcode )
     print -r -- "status=$?"
@@ -84,10 +87,14 @@ else
     "$(lines 'MSG sign in' $INSTALL $LICENSE $FIRST_LAUNCH status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALLED='No Xcode versions are installed' outcome)"
 
   print -r -- $'\n'"[install_xcode: 失敗したとき]"
-  expect "導入に失敗したら知らせて続行を尋ね、はい なら成功として終わる" \
-    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK continue? ' status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=1 ANSWER=y outcome)"
-  expect "導入に失敗して続行を断ると、失敗として終わる" \
-    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK continue? ' status=1)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=1 ANSWER=n outcome)"
+  expect "導入に失敗したらやり直すかを尋ね、はい ならもう一度入れる" \
+    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK retry? ' $INSTALL $LICENSE $FIRST_LAUNCH status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=1 RETRY=y outcome)"
+  expect "何度でもやり直せる" \
+    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK retry? ' $INSTALL 'MSG failed' 'ASK retry? ' $INSTALL $LICENSE $FIRST_LAUNCH status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=2 RETRY=y outcome)"
+  expect "やり直しを断ると続行を尋ね、はい なら成功として終わる" \
+    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK retry? ' 'ASK continue? ' status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=1 RETRY=n ANSWER=y outcome)"
+  expect "やり直しも続行も断ると、失敗として終わる" \
+    "$(lines 'MSG sign in' $INSTALL 'MSG failed' 'ASK retry? ' 'ASK continue? ' status=1)" "$(OPTION=on HAVE_XCODES=1 INSTALL_FAILS=1 RETRY=n ANSWER=n outcome)"
   expect "初期設定に失敗したら、そこで止めて続行を尋ねる" \
     "$(lines 'MSG already installed' $LICENSE 'MSG failed' 'ASK continue? ' status=0)" "$(OPTION=on HAVE_XCODES=1 INSTALLED=$LISTED SUDO_FAILS=1 ANSWER=y outcome)"
 fi
