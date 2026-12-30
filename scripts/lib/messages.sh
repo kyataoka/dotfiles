@@ -6,7 +6,7 @@ typeset -gA _MSG
 _load_ja() {
   # install.sh
   _MSG[icloud_sync]="iCloud Driveの設定画面でDesktopとDocumentsの同期を有効にしてください。完了しましたか？ (y/n) "
-  _MSG[terminal_fda_guide]="設定 > プライバシーとセキュリティ > フルディスクアクセス でTerminalを追加してください。\n（macOS 27.3以降では「システムとアプリの保護の上書き」の中に「フルディスクアクセス」があります）\n追加後、Terminalを再起動してから再度このスクリプトを実行してください。"
+  _MSG[terminal_fda_guide]="設定 > プライバシーとセキュリティ > フルディスクアクセス でTerminalを追加してください。\n（「プライバシーとセキュリティ」の一覧が開いた場合は、その中の「フルディスクアクセス」を選んでください）\n追加後、Terminalを再起動してから再度このスクリプトを実行してください。"
   _MSG[exit]="終了します..."
   _MSG[failed_to_run]="実行に失敗しました: %s"
   _MSG[sudo_failed]="sudo認証に失敗しました"
@@ -85,7 +85,7 @@ _load_ja() {
 _load_en() {
   # install.sh
   _MSG[icloud_sync]="Please enable Desktop and Documents sync in iCloud Drive settings. Done? (y/n) "
-  _MSG[terminal_fda_guide]="Please add Terminal in Settings > Privacy & Security > Full Disk Access.\n(On macOS 27.3 and later, Full Disk Access is inside \"System & App Protection Override\")\nAfter adding, restart Terminal and run this script again."
+  _MSG[terminal_fda_guide]="Please add Terminal in Settings > Privacy & Security > Full Disk Access.\n(If the list of Privacy & Security opens instead, choose Full Disk Access in it)\nAfter adding, restart Terminal and run this script again."
   _MSG[exit]="Exiting..."
   _MSG[failed_to_run]="Failed to run %s"
   _MSG[sudo_failed]="sudo authentication failed"

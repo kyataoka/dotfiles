@@ -26,19 +26,12 @@ has_full_disk_access() {
 
 # open_full_disk_access_settings
 # 設定アプリの「プライバシーとセキュリティ > フルディスクアクセス」を開く。
-# macOS 27.3 以降は、その 1 つ手前の「システムとアプリの保護の上書き」を開く
+# macOS 27.3.1 では「プライバシーとセキュリティ」の一覧で止まる（案内文で項目を選んでもらう）
 open_full_disk_access_settings() {
   local pane="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-  local page="Privacy_AllFiles"
-  # On 27.3.1 Full Disk Access sits inside "System & App Protection Override" and Privacy_AllFiles
-  # no longer opens anything. Privacy_Accessibility opens that page (27.2.1 still has the old layout).
-  autoload -Uz is-at-least
-  if is-at-least 27.3 "$(sw_vers -productVersion)"; then
-    page="Privacy_Accessibility"
-  fi
   # A single open stopped at Privacy & Security. System Settings may drop the page name while it
   # is still starting, so it is opened first and sent to the page once it is up.
   open "$pane"
   sleep 3
-  open "$pane?$page"
+  open "$pane?Privacy_AllFiles"
 }

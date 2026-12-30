@@ -51,19 +51,10 @@ if (( ! $+functions[open_full_disk_access_settings] )); then
   ng "scripts/lib/permissions.sh から open_full_disk_access_settings を読み込める"
 else
   readonly PANE="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-  # opened <macOS version>: open, sleep and sw_vers are stand-ins, so System Settings is not opened
-  opened() {
-    ( open() { print -r -- "open $*" }; sleep() { print -r -- sleep }; sw_vers() { print -r -- "$macos" }
-      macos="$1"; open_full_disk_access_settings )
-  }
-  for version in 26.4 27.2.1; do
-    expect "macOS $version: 設定アプリを開いて待ってから、フルディスクアクセスのページを開く" \
-      "$(print -rl -- "open $PANE" "sleep" "open $PANE?Privacy_AllFiles")" "$(opened $version)"
-  done
-  for version in 27.3 27.3.1 27.10 28.0; do
-    expect "macOS $version: フルディスクアクセスを含む「システムとアプリの保護の上書き」を開く" \
-      "$(print -rl -- "open $PANE" "sleep" "open $PANE?Privacy_Accessibility")" "$(opened $version)"
-  done
+  # open and sleep are stand-ins, so System Settings is not opened
+  expect "設定アプリを開いて待ってから、フルディスクアクセスのページを開く（別の権限のページは開かない）" \
+    "$(print -rl -- "open $PANE" "sleep" "open $PANE?Privacy_AllFiles")" \
+    "$(open() { print -r -- "open $*" }; sleep() { print -r -- sleep }; open_full_disk_access_settings)"
 fi
 
 print -r -- $'\n'"結果: ok $pass / FAIL $fail"
