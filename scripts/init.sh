@@ -30,6 +30,9 @@ fi
 if [ ! -d "${ZDOTDIR:-$HOME}/.zprezto" ]; then
   git clone --recursive https://github.com/sorin-ionescu/prezto.git "${ZDOTDIR:-$HOME}/.zprezto"
 fi
+# Prezto's modules are git submodules. When an earlier run was interrupted while cloning, the folder
+# exists but some of them are missing; this fetches what is missing and does nothing otherwise.
+git -C "${ZDOTDIR:-$HOME}/.zprezto" submodule update --init --recursive
 # Link Prezto's runcoms (.zshrc, .zprofile, ...) into the home folder. A plain `ln -s` stops when
 # such a file is already there (another app may have created ~/.zprofile), and a second run would
 # then skip the rest; this backs the file up, and completes the links on every run.

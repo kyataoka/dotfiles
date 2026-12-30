@@ -5,6 +5,7 @@ source "$(cd "$(dirname "$0")" && pwd)/lib/common.sh"
 source "$ROOT_DIR/scripts/lib/messages.sh"
 source "$ROOT_DIR/scripts/lib/confirm.sh"
 source "$ROOT_DIR/scripts/lib/brew_skip.sh"
+source "$ROOT_DIR/scripts/lib/xcode_formulae.sh"
 
 use_homebrew
 
@@ -15,6 +16,8 @@ brew update
 if [[ -f "$BREW_SKIP_FILE" ]]; then
   brew_skip_export < "$BREW_SKIP_FILE"
 fi
+# Some formulae cannot be installed without Xcode, which comes last; xcode.sh installs them after it
+defer_xcode_formulae
 
 brew_exit=0
 brew bundle --verbose --file="$BREWFILE" || brew_exit=$?
