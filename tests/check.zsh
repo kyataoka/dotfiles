@@ -149,6 +149,12 @@ if [[ "${steps[-1]}" == xcode.sh ]]; then
 else
   ng "xcode.sh（Apple ID の入力が要る）が手順の最後にある" "手順: ${(j:,:)steps}"
 fi
+# An interrupted clone leaves ~/.zprezto without some of its modules, and the folder makes the next run skip the clone.
+if [[ -n "$(first_line '^git .*submodule update --init --recursive' "$init_sh")" ]]; then
+  ok "init.sh が Prezto の足りない部品を毎回補う（if の外にある）"
+else
+  ng "init.sh が Prezto の足りない部品を毎回補う（if の外にある）"
+fi
 # config.sh lists the packages with Homebrew, which init.sh installs.
 if (( ${steps[(Ie)init.sh]} && ${steps[(Ie)init.sh]} < ${steps[(Ie)config.sh]} )); then
   ok "config.sh が init.sh（Homebrew の導入）より後にある"
@@ -230,6 +236,15 @@ expect_none "tap にはそこから入れる項目がある（dump が信頼し�
 # Without `trusted: true`, a new Mac refuses to install from a third-party tap.
 expect_none "tap から入れる項目に trusted: true が付いている" ${(f)"$(
   grep -E '^(brew|cask) "[^"/]+/[^"/]+/[^"]+"' "$brewfile" 2>/dev/null | grep -v 'trusted: true' | cut -c1-70
+)"}
+# The formulae that wait for Xcode are named in a script; a renamed one would silently stop being deferred.
+readonly -a xcode_formulae=(${=${"$(sed -nE 's/^XCODE_FORMULAE=\((.*)\)$/\1/p' "$ROOT/scripts/lib/xcode_formulae.sh" 2>/dev/null)"}})
+expect_some "Xcode が要る formula の一覧を読み取れる" ${#xcode_formulae}
+expect_none "Xcode が要る formula がすべて Brewfile にある" ${(f)"$(
+  for n in $xcode_formulae; do grep -qE "^brew \"$n\"" "$brewfile" || print -r -- "$n"; done
+)"}
+expect_none "同じ名前の App Store アプリが無い（旧版が残っていない）" ${(f)"$(
+  sed -nE 's/^mas "(.+)", id: [0-9]+$/\1/p' "$brewfile" 2>/dev/null | sort | uniq -d
 )"}
 if (( ! ${steps[(Ie)mise.sh]} )) || grep -qE '^brew "mise"' "$brewfile" 2>/dev/null; then
   ok "mise.sh が使う mise が Brewfile にある"
@@ -353,7 +368,7 @@ else
   ng "common.sh から選択結果の受け渡しファイルの名前を読み取れる"
 fi
 expect_none "マシン固有のファイルが .gitignore に入っている" ${(f)"$(
-  for f in config.ini ${skip_file:-（受け渡しファイル）}; do
+  for f in config.ini ${skip_file:-（受け渡しファイル）} .brew_after_xcode; do
     grep -qxF "$f" "$gitignore" 2>/dev/null || print -r -- "$f"
   done
 )"}
