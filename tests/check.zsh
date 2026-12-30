@@ -337,6 +337,15 @@ expect_none "system_config.sh が共有とスリープの希望（options）を�
 expect_none "共有とスリープの設定が条件の中にある（まとまりの直下に置かれていない）" ${(f)"$(
   grep -nE '^ {0,2}(sudo )?(launchctl|pmset) ' "$system_config_sh" 2>/dev/null | cut -c1-60
 )"}
+# launchctl enable accepts any name without an error. A name that is not the Label of the service leaves it
+# disabled, and the bootstrap after it fails (the file name can differ: ssh.plist holds com.openssh.sshd).
+readonly -a enabled_services=(${(f)"$(sed -nE 's#^ *sudo launchctl enable system/([^ ]+)$#\1#p' "$system_config_sh" 2>/dev/null)"})
+readonly -a bootstrapped_services=(${(f)"$(
+  sed -nE 's#^ *sudo launchctl bootstrap system (/[^ ]+\.plist).*#\1#p' "$system_config_sh" 2>/dev/null |
+    while IFS= read -r plist; do plutil -extract Label raw "$plist" 2>/dev/null || print -r -- "読めない: $plist"; done
+)"})
+expect_some "有効にするサービスを読み取れる" ${#enabled_services}
+expect_none "有効にするサービス名が、起動する plist の Label と一致する" ${enabled_services:|bootstrapped_services} ${bootstrapped_services:|enabled_services}
 
 section "システム設定のまとまり（system_config.sh）"
 # Under set -e one failing command would skip every setting after it. The settings are grouped into
