@@ -93,7 +93,8 @@ configure_sharing() {
     sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
 
     # Set remote login to ON
-    sudo launchctl enable system/ssh
+    # (the service in ssh.plist is called com.openssh.sshd)
+    sudo launchctl enable system/com.openssh.sshd
     sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
   fi
 }
